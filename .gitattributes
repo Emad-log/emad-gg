@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+*.png  binary
+*.jpg  binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+
+# build output and generated images: keep them out of diffs and language stats
+passport/dist/**        linguist-generated
+passport/src/baked/**   linguist-generated
+passport/package-lock.json linguist-generated

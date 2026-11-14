@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Dev only: the source of the app icons (apple-touch-icon, icon-192, icon-512).
+       Full bleed, because phones cut their own corners: the cover itself, with
+       the same mark as the favicon and the cover's single-line leaf behind it. -->
+  <defs>
+    <linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22395f"/><stop offset=".55" stop-color="#16263f"/><stop offset="1" stop-color="#0e192b"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe894"/><stop offset=".45" stop-color="#f6c832"/><stop offset="1" stop-color="#c58f18"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#n)"/>
+  <!-- the cover's leaf, as one open line of foil, behind the mark -->
+  <path d="M300.00 27.00 L332.90 88.10 L370.50 69.30 L356.40 182.10 L422.20 121.00 L436.30 153.90 L502.10 135.10 L473.90 205.60 L511.50 229.10 L412.80 294.90 L431.60 332.50 L328.20 318.40 L316.45 323.10 L314.10 459.40 L285.90 459.40 L283.55 323.10 L271.80 318.40 L168.40 332.50 L187.20 294.90 L88.50 229.10 L126.10 205.60 L97.90 135.10 L163.70 153.90 L177.80 121.00 L243.60 182.10 L229.50 69.30 L267.10 88.10 L300.00 27.00Z" fill="none" stroke="url(#g)" stroke-width="7" stroke-linejoin="round" opacity=".3"/>
+  <g fill="url(#g)"><path d="M136 138h240v40h-200v156h200v40h-240z"/><rect x="175.99" y="236" width="38.3" height="40"/><rect x="321.7" y="236" width="54.3" height="40"/><circle cx="268" cy="256" r="36" fill="none" stroke="url(#g)" stroke-width="36"/></g>
+</svg>

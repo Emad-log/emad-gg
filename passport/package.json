@@ -1,0 +1,42 @@
+{
+  "name": "emad-gg-passport",
+  "version": "1.0.0",
+  "private": true,
+  "description": "emad.gg: an interactive 3D Canadian-style passport that is a personal portfolio.",
+  "license": "MIT",
+  "homepage": "https://emad.gg",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Emad-log/emad-gg.git",
+    "directory": "passport"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "bake": "node tools/bake.mjs",
+    "build": "vite build",
+    "preview": "vite preview --port 4174",
+    "lint": "eslint .",
+    "check": "node tools/flip-check.mjs",
+    "test": "npm run lint && npm run check",
+    "shoot": "node tools/shoot.mjs"
+  },
+  "dependencies": {
+    "@fontsource/b612-mono": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "@fontsource/inter": "^5.2.5",
+    "@fontsource/jost": "^5.2.5",
+    "@fontsource/newsreader": "^5.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "playwright": "^1.64.1",
+    "vite": "^8.3.8"
+  }
+}
