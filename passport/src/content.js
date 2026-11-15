@@ -1,8 +1,6 @@
-// Public-only content. Nothing private goes in here.
-// Every word printed on the pages lives in this file. Emad's rule: very
-// little text, so it never crowds the design. One line per entry; a second
-// only where it adds a fact. (A line of about 45 characters sets on one line;
-// a second line of about 50.)
+// Every word printed in the book. Public information only.
+// Keep it short: one line per entry (about 45 characters), a second only if
+// it adds a fact (about 50).
 
 export const PERSON = {
   name: 'Emad',

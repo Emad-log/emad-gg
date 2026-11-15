@@ -1,5 +1,5 @@
-// Procedural textures: cover (colour / normal / ORM), polycarbonate data page,
-// paper pages. Everything is drawn in millimetres on 2D canvases.
+// Draws the cover, the data page and the paper pages on 2D canvases, in
+// millimetres.
 //
 // Page canvas conventions
 //   recto (right-hand page): canvas x = 0 at the spine, x = W at the fore-edge

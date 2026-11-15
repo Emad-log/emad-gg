@@ -1,6 +1,5 @@
-// Personal security-print style artwork, all generated: fine guilloche
-// waves, rosettes, a neutral machine-band pattern, and rubber-ink stamps.
-// Nothing here reproduces an official pattern, emblem or code.
+// Security-print artwork, all generated: guilloche waves, rosettes, a
+// machine-band pattern and ink stamps. No official pattern is copied.
 
 import { makeNoise, rng } from './noise.js';
 

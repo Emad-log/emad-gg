@@ -1,6 +1,5 @@
-// What the baked pages (src/baked/) are drawn from. tools/bake.mjs records a
-// hash of these files in src/baked/pages.json and the build compares it, so a
-// change to the pages can never ship with last week's images.
+// The files the baked pages are drawn from. tools/bake.mjs stores a hash of
+// them in src/baked/pages.json, and the build fails if it no longer matches.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 

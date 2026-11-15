@@ -1,4 +1,4 @@
-// Small deterministic noise helpers for procedural textures.
+// Deterministic noise helpers for the textures.
 
 export function rng(seed = 1) {
   let s = seed >>> 0 || 1;

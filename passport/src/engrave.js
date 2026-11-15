@@ -1,6 +1,5 @@
-// Procedural line engraving for full-bleed page art (mm units).
-// Scenes are original (Toronto waterfront, northern lake, rooftops, night
-// sky); nothing reproduces official passport artwork.
+// Line-engraved scenes behind the pages, in millimetres: Toronto, Niagara
+// Falls, Old Quebec, Moraine Lake, Peggy's Cove. All original drawings.
 
 import { makeNoise, rng } from './noise.js';
 

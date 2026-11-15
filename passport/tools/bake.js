@@ -1,5 +1,4 @@
-// Dev only (never built): draws every page of the passport, exactly as the
-// browser used to at load, so tools/bake.mjs can save them as images.
+// Dev only: draws every page so tools/bake.mjs can save it as an image.
 import '@fontsource/jost/latin-300.css';
 import '@fontsource/jost/latin-400.css';
 import '@fontsource/jost/latin-500.css';
