@@ -1,7 +1,5 @@
-// Dev only: rasterise the reference cover (reference/canadian-passport-cover.svg,
-// from Wikimedia) into the foil mask the cover textures are built from, so
-// the wording, leaf line, arms and chip symbol are the reference's own paths.
-// Run once (and again only if the reference changes); commit src/cover-foil.png.
+// Dev only: turn the reference cover SVG into the foil mask, src/cover-foil.png.
+// Run again only if the reference changes.
 //   node tools/cover-mask.mjs
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync } from 'node:fs';

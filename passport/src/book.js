@@ -1,22 +1,18 @@
-// Passport geometry: a saddle-stitched booklet.
+// The book's geometry: a saddle-stitched booklet.
 //
-// Book-local frame (centimetres): X across the page (spine at x = 0, fore-edge
-// at +X when closed), Y along the spine (page height), Z out of the page.
-// Every sheet (both covers and every leaf) is a thin solid whose cross-section
-// is a curve that starts at the stitch line and is described by its tangent
-// angle along the arc length:
+// Units are centimetres. X runs across the page (spine at x = 0), Y along the
+// spine, Z out of the page.
+//
+// Each sheet is a thin solid. Its cross-section is a curve from the stitch
+// line, given by its tangent angle along the arc length:
 //
 //   phi(s) = base + delta * ramp(s) + bend * g(s / W) + twist * row * g(s / W)
 //
-// - ramp() makes the gutter: leaves leave the stitch line and rise to their
-//   level in the stack, so an open spread has a soft gutter dip and a closed
-//   book has a rounded spine (the covers use a circular ramp).
-// - bend bows a page while it turns. It is spread along the whole sheet, so
-//   paper bows; it never folds or creases.
-// - twist lets the grabbed corner lead the turn.
+// - ramp: the gutter. Leaves rise from the stitch line to their level in the stack.
+// - bend: bows a page while it turns. Spread over the whole sheet, so no crease.
+// - twist: lets the grabbed corner lead.
 //
-// The two covers are one continuous strip: their curves meet at the stitch
-// line with matching tangents, so the binding reads as one object.
+// The two covers are one strip that meets at the stitch line.
 
 import * as THREE from 'three';
 

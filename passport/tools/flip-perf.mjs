@@ -1,11 +1,9 @@
-// Dev only: how smooth is fast flipping? There is no GPU here, so this does
-// not measure frame rate. It measures what the main thread does, with the CPU
-// throttled to phone speed: long tasks, script time per frame, and how long
-// each input waits before the page answers it.
+// Dev only: measure main-thread work during fast flipping, with the CPU
+// throttled: long tasks, script time per frame, and input delay. It does not
+// measure frame rate.
 //
-// Scenario: an impatient visitor. The moment the book is ready they open it,
-// then flip five spreads forward and five back, one input every 300 ms; then
-// the same burst again once everything has loaded (steady state).
+// The run: open the book, flip five spreads forward and five back, one input
+// every 300 ms. Then repeat once everything has loaded.
 //   node tools/flip-perf.mjs <url> [label] [--out file.json] [--profile | --profile-first] [--only desktop|phone]
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';

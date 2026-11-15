@@ -1,9 +1,5 @@
-// Dev only: bake every page of the passport into src/baked/ (WebP images and
-// a manifest of their link regions). The site loads these instead of drawing
-// its pages in the visitor's browser, where drawing them took seconds of main
-// thread time and stalled page turns. Run after any change to the pages'
-// content or printing (src/content.js, textures.js, engrave.js, security.js)
-// and commit the result; `npm run build` runs it first.
+// Dev only: draw every page into src/baked/ (WebP images and a manifest of
+// link regions). Run after changing what a page shows, then commit the result.
 //   node tools/bake.mjs [quality 0..1] [outDir] [--png name,name]
 import { chromium } from 'playwright';
 import { createServer } from 'vite';

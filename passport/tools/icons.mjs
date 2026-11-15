@@ -1,5 +1,4 @@
-// Dev only: renders the web-manifest icons into public/ from tools/icon-app.svg
-// (run after changing the SVG, commit the output). The site has no favicon.
+// Dev only: render public/icon-192.png and icon-512.png from tools/icon-app.svg.
 //   node tools/icons.mjs
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync } from 'node:fs';

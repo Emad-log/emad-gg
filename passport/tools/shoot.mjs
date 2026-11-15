@@ -1,5 +1,5 @@
-// Capture stills of the passport. Usage:
-//   npm run build && npx vite preview --port 4174 &
+// Dev only: capture stills of the passport.
+//   npm run build && npm run preview &
 //   node tools/shoot.mjs [outDir] [baseUrl]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';

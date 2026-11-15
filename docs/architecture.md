@@ -1,23 +1,39 @@
 # Architecture
 
-How the passport is built. Paths are relative to the repository root; the app lives in `passport/`.
+The app is in `passport/`. It is a static site: no server, no CDN, no analytics.
 
-The book is modelled after the 2023-series Canadian passport (the one still issued in 2026). The front cover follows a reference SVG of the real cover (`passport/reference/canadian-passport-cover.svg`, from Wikimedia Commons). Inside, it is a portfolio, not a travel document, and says so on the page: there is no real MRZ, document number format or kinegram.
+## Source files (`passport/src/`)
 
-Nothing is fetched from a CDN and there is no analytics. Three.js, the cover's foil artwork and the page images are bundled; the cover, desk and environment map are generated in the browser at load.
+| File | What it does |
+| --- | --- |
+| `main.js` | Scene, camera, input, loading, glare. |
+| `book.js` | Geometry. Every sheet is a thin solid that bends as it turns. Only sheets that moved are rebuilt each frame. |
+| `textures.js` | Draws the cover and every page on canvas, in millimetres. |
+| `content.js` | Every word printed in the book. |
+| `engrave.js` | The line-art scenes behind the pages. |
+| `security.js` | Ink blends, guilloche patterns and stamps. |
+| `env.js` | The room the book reflects. |
+| `desk.js`, `backdrop.js` | The felt desk and the blurred background. |
+| `baked/` | Page images made by `npm run bake`. |
+| `cover-foil.png` | Foil mask for the cover, traced from `reference/canadian-passport-cover.svg`. |
 
-- `passport/src/book.js` handles geometry. The book is saddle-stitched: every sheet (both covers, one polycarbonate leaf, 18 paper leaves) is a thin solid whose cross-section is a curve defined by its tangent angle along its arc length. Gutter ramps give the open spread a soft gutter dip and the closed book a rounded spine. Turning pages bow along their whole width, so they never crease, and the grabbed corner leads. The two covers are one continuous strip. The polycarbonate leaf is stiff and sewn in on a thin hinge. Fore-edge corners are rounded, and the cover overhangs the block by about 1 mm. A leaf's bow is limited by its own resting shape in each stack, so no turn can pass a page through the pages it lies on, and the closed book is a solid block of sheets between its covers. Only sheets whose shape changed are rebuilt in a frame (positions and normals straight from the curve, into buffers that are reused). The book is 88 × 125 mm.
-- `passport/src/content.js` holds every word printed in the book: the identity fields, and one entry per page (a status, one line, a second only where it adds a fact; a role, a site or its code where there is one). Emad's rule is very little text. After changing it, run `npm run bake`.
-- `passport/src/textures.js` draws everything on canvas, in millimetres. The cover is drawn in the visitor's browser. The pages are drawn once, by `npm run bake` (`passport/tools/bake.mjs`, in headless Chrome with the fonts: Jost, Inter, IBM Plex Mono, Newsreader, B612 Mono, all OFL), and saved to `passport/src/baked/` as WebP strips with a manifest of their link regions and a tiny preview of each page. Drawing them in the browser took seconds of main-thread time and stalled the first turn of every page. The build stops if `passport/src/baked` is older than the code that draws the pages.
-  - The cover: colour, normal and ORM maps for the pebbled deep-navy plastic and the hot foil debossed into it. The foil artwork is `passport/src/cover-foil.png`, a mask rasterised from the reference SVG by `passport/tools/cover-mask.mjs`, so every shape is the reference's own path.
-  - The landscape polycarbonate data page, and the signature page facing it.
-  - The paper pages, printed like the 2023 visa pages: each spread is one engraved Canadian scene (`passport/src/engrave.js`: Niagara Falls, Vieux-Québec, Moraine Lake, Peggy's Cove; Toronto on the identity spread) reprinted as security printing by `securityPrint` -- two or three pastel spot inks that blend across the sheet like a split ink fountain, the scene surviving only as linework and pale line-pattern tints. Over that: the page's own guilloche in the same inks, a project entry set like the data page (bilingual labels, OCR-style values, a plain sans description), entry stamps, the laser-perforated number at real scale, and bold blue folios that face each other across the gutter.
-- `passport/src/env.js` is a procedural room baked into a PMREM env map (soft fill and the reflections in foil and laminate). The key light rakes in from the upper right.
-- `passport/src/main.js` runs the scene and handles input:
-  - Opening: the book lands closed and stays closed until the visitor opens it, then turns 90° so the data page reads landscape, like a real one.
-  - Input: drag (from any point), tap, arrow keys / PageUp / PageDown / Home / End, the section labels (keyboard focus only), and the contents page. On desktop the corner of the page under the cursor lifts a little; what is under the cursor is looked up once per frame when the mouse moves and a few times a second while it rests, so it follows the book when a click or a key turns the page under a still mouse.
-  - Reduced motion skips the opening but still animates turns.
-  - On phones the closed passport lies almost square to the screen and fills it. Taps and swipes on the book turn pages; there's no chrome under the book (the caption stays for screen readers only). After the identity spread, each new spread is shown whole for a beat, then the camera glides onto its first page. A swipe moves across to the facing page, then turns. A tap on a page zooms out to the whole spread, and a tap on a page in the spread view zooms back in; links only fire on a page that is up close. On the identity spread a tap zooms onto the data page's fields and back. On every device a page can be dragged and held anywhere mid-turn; letting go settles it to the nearer side (or completes it on a flick).
-  - Glare: one soft light, steered. Its reflection falls under the cursor on desktop and runs with the phone's tilt on phones (iOS asks for motion access on the first tap; declining leaves it at rest), as a diagonal band: a bright core and soft skirt on the laminate, with the hologram and the colour-shifting leaf answering to it; a matte sheen on paper and the cover's grain; a hard glint on foil.
-  - Load: the closed book paints first and lands. The page images are fetched and decoded off the main thread meanwhile, in reading order (the spread being turned to jumps the queue), and go to the GPU one strip per frame, so a page is on the GPU before it is turned to. Until its image arrives a page shows a soft preview of itself. Phones skip the depth-of-field pass and step the pixel ratio down if they cannot hold the frame rate.
-  - Flipping fast: every input starts its turn at once, so several pages can be in the air together; they then all speed up by the same amount, so the book keeps up and no page overtakes another. A turn taken back in mid-air keeps its momentum and swings round. Nothing on a pointer or key event does more than set a target; the work happens once per frame.
+## Pages are baked
+
+Drawing the pages in the browser was slow, so `npm run bake` draws them once in headless Chrome and saves them to `src/baked/` as WebP. The build fails if those images are older than the code that draws them.
+
+The cover, desk and room are still drawn in the browser at load.
+
+## Loading
+
+The closed book shows first. Page images load in reading order, off the main thread, and go to the GPU one strip per frame. A page shows a blurred preview until its image arrives.
+
+## Input
+
+- Drag, tap, swipe, arrow keys, PageUp, PageDown, Home, End.
+- A page can be held mid-turn. Several pages can turn at once.
+- Reduced motion skips the opening but still turns pages.
+- On phones, a tap zooms between one page and the whole spread.
+
+## Glare
+
+One light. It follows the cursor on desktop and the tilt on phones.

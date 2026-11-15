@@ -1,10 +1,6 @@
-// Procedural "HDRI": a dim room, baked once into a PMREM env map, so nothing
-// is fetched from a CDN. It holds two light sources that matter:
-//   - a mullioned window that the polycarbonate clear coat reflects as a
-//     distinct, slightly warped window on the identity spread;
-//   - a tall narrow window slit that the foil only catches partly, so a
-//     grazing flare runs across part of a letter instead of lighting the word.
-// The key light that rakes across the paper comes in from the side.
+// The room the book reflects, baked once into a PMREM environment map.
+// It has two windows: a wide one for the data page's clear coat, and a narrow
+// slit that the foil catches.
 
 import * as THREE from 'three';
 

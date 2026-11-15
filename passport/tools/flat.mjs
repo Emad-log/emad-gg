@@ -1,4 +1,4 @@
-// Dev only: save page / cover textures flat (no 3D) for quick print review.
+// Dev only: save page and cover textures flat (no 3D).
 //   npx vite --port 5190 &
 //   node tools/flat.mjs <outDir> page[,page...] [maxWidth]
 import { chromium } from 'playwright';

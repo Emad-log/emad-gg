@@ -1,5 +1,4 @@
-// Dev only (never built): draws page / cover textures flat, without the 3D
-// scene, so print work can be reviewed in seconds instead of minutes.
+// Dev only: draw page and cover textures flat, without the 3D scene.
 //   npx vite --port 5190   then   /tools/flat.html?page=p1
 //   pages: cover, coverN, coverORM, data, insideFront, insideBack, contents,
 //          p0..p5, research, blank, spread2..spread5

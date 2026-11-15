@@ -1,8 +1,6 @@
-// One right thumb holding the book's lower outer corner. No full hand:
-// a stylised hand reads worse than none, so only the thumb is visible and
-// it leaves the frame at the bottom right.
-// Local frame: origin = pad contact on the page, +X = toward the thumb tip,
-// +Z = page normal, +Y = Z x X.
+// A thumb holding the book's lower outer corner.
+// Local frame: origin at the pad's contact point, +X toward the thumb tip,
+// +Z along the page normal, +Y = Z x X.
 
 import * as THREE from 'three';
 import { makeNoise, rng } from './noise.js';

@@ -1,6 +1,5 @@
-// An out-of-focus room behind the book: painted once on a canvas and
-// blurred by repeated down/up-sampling (works in every browser), then shown
-// on a plane that rides with the camera. No photos, no tables.
+// The blurred room behind the book. Painted once on a canvas and shown on a
+// plane that follows the camera.
 
 import * as THREE from 'three';
 import { rng } from './noise.js';

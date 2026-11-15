@@ -1,6 +1,5 @@
-// Dev only: every link printed in the book. Opens each spread, scans the
-// screen for link regions, and reports where each link sits and that a click
-// in the middle of it opens that link and nothing else.
+// Dev only: check every link printed in the book. Finds each link on screen
+// and checks that a click opens it and nothing else.
 //   node tools/links.mjs <url>
 import { chromium } from 'playwright';
 import { ENTRIES, LINKS } from '../src/content.js';

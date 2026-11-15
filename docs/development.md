@@ -1,51 +1,54 @@
 # Development
 
-Everything here runs from `passport/`. None of the tools is part of the build.
-
-## Everyday loop
+Run everything from `passport/`.
 
 ```sh
 npm install
 npm run dev        # http://127.0.0.1:5174
-npm run bake       # redraw the page images in src/baked/ (about 40 s)
+npm run bake       # redraw page images, about 40 s, needs Chrome
 npm run build      # write dist/
-npm test           # lint + the offline page-turn check
+npm run preview    # serve dist/ on port 4174
+npm test           # ESLint and tools/flip-check.mjs
 ```
 
-Run `npm run bake` after any change to what a page shows: `src/content.js`, `src/textures.js`, `src/engrave.js`, `src/security.js`, `src/noise.js` or `src/portrait.png`. The build compares a hash of those files with the one recorded in `src/baked/pages.json` and stops if the images are stale.
+Run `npm run bake` after changing what a page shows: `content.js`, `textures.js`, `engrave.js`, `security.js`, `noise.js` or `portrait.png`.
 
-`dist/` is committed on purpose: the site is deployed by uploading that folder, so each commit carries exactly the files that went live. Rebuild before committing a source change.
+`dist/` is committed because the site is deployed by uploading that folder. Rebuild before you commit.
 
-## Capturing stills
+## Deploying
+
+Upload `passport/dist/` to any static host. `_headers` sets caching and robots headers on Cloudflare Pages and Netlify. No credentials are stored in this repo.
+
+The site is `noindex`. To allow search engines, remove the robots meta tag in `index.html`, the header in `public/_headers`, and `public/robots.txt`.
+
+## Screenshots
 
 ```sh
-npm run build && npm run preview &     # serves dist/ on http://127.0.0.1:4174
-node tools/shoot.mjs shots/my-change   # ONLY=closed,identity,... captures a subset
+npm run build && npm run preview &
+node tools/shoot.mjs shots/my-change
 ```
 
-Stills land in `passport/shots/`, which is ignored by git; the handful used by the README live in `docs/screenshots/`. The capture tools drive the system Chrome through Playwright (`CHROME=/path/to/chrome` overrides the default `/usr/bin/google-chrome`). On a machine without a GPU Chrome falls back to software rendering and a full capture takes about an hour.
+Output goes to `passport/shots/`, which git ignores. The tools use the system Chrome. Set `CHROME=/path/to/chrome` to use another.
 
-Useful URL switches: `?nodof` turns the depth-of-field pass off, `?nobitmap` forces the `<img>` decoding path older Safari takes, `?ids` draws every sheet face in a flat colour (used by `flip-frames`).
+URL switches: `?nodof` (no depth of field), `?nobitmap` (older Safari image path), `?ids` (flat colour per page face).
 
-## Tools
+## Tools (`passport/tools/`)
 
-- `node tools/flat.mjs <outDir> spread3,identity,cover` saves page and cover textures flat, without the 3D scene, in seconds (needs `npx vite --port 5190`).
-- `node tools/probe.mjs <outDir> shots=closed:0,identity:1,s3:3` takes a few 3D stills in one browser session.
-- `node tools/bench-turn.mjs` times the book geometry through a page turn.
-- `node tools/flip-check.mjs` checks, without rendering, that a turning leaf never sinks under the page beneath it (every turn, plus a sweep of poses).
-- `node tools/browsers.mjs <url> <outDir>` runs the site in every engine installed (Chrome, Firefox, WebKit): boots without errors, which way the page images are decoded, stills of two spreads, and a live pass with keys, a click and a tap. Each engine is also run with `?nobitmap`, which forces the `<img>` decoding path that browsers without a working flipped `ImageBitmap` take (Safari before 17).
-- `node tools/geom-hash.mjs` fingerprints the book geometry through a set of poses: a change to `src/book.js` that is meant to change nothing must print the same lines.
-- `node tools/flip-perf.mjs <url>` measures what the main thread does while an impatient visitor flips ten pages (long tasks, script time per frame, how long each input waits), with the CPU throttled 4x, on desktop and at 390 px. There is no GPU on the capture machine, so it does not measure frame rate.
-- `node tools/flip-frames.mjs <url>` steps turns frame by frame on a fixed clock in the real renderer (`?ids` draws each sheet face in its own flat colour) and fails if any frame shows a page that should be covered. `--before` restores the old limits to reproduce the flash.
-- `node tools/cover-mask.mjs` rebuilds the cover foil mask (`src/cover-foil.png`) from the reference SVG.
-- `python3 tools/compare.py OUT.png "before" A.png "after" B.png` makes a before/after sheet.
-- `node tools/links.mjs <url>` checks every printed link on every spread: where it sits, that a click opens it, and that nothing else is a link.
-- `node tools/icons.mjs` re-renders the two web-manifest icons in `public/` from `tools/icon-app.svg`.
-- `tools/compare-pass.sh` runs `compare.py` over two folders of stills; `python3 tools/perf-chart.py` charts `flip-perf` results; `node tools/geo-probe.mjs` prints the book's cross-section near the gutter.
+| Tool | Use |
+| --- | --- |
+| `bake.mjs` | Draw the pages into `src/baked/`. |
+| `shoot.mjs` | Full set of stills. |
+| `probe.mjs` | A few stills, quickly. |
+| `flat.mjs` | Page textures without the 3D scene. |
+| `browsers.mjs` | Run the site in Chrome, Firefox and WebKit. |
+| `links.mjs` | Check every printed link. |
+| `flip-check.mjs` | Check that no page passes through another. No browser needed. |
+| `flip-frames.mjs` | The same check, frame by frame in the real renderer. |
+| `flip-perf.mjs` | Main-thread cost of fast flipping. |
+| `geom-hash.mjs` | Fingerprint the geometry, to prove a refactor changed nothing. |
+| `bench-turn.mjs` | Time the geometry code. |
+| `cover-mask.mjs` | Rebuild the cover foil mask from the reference SVG. |
+| `icons.mjs` | Render the two manifest icons. |
+| `compare.py` | Before and after sheets. |
 
-## Conventions
-
-- Plain ES modules, no framework, no TypeScript. Geometry in `book.js`, drawing in `textures.js`, scene and input in `main.js`.
-- Every word printed in the book lives in `src/content.js`. Public information only.
-- `.editorconfig` sets the whitespace rules; ESLint (`npm run lint`) catches real mistakes. The code is not auto-formatted: the drawing code is dense by design and a formatter would rewrite most of it for no gain.
-- Commits say what changed for the visitor first, then how.
+Each tool has its usage in a comment at the top.

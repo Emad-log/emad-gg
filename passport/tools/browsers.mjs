@@ -1,9 +1,6 @@
-// Dev only: the same site in more than one browser engine. For each engine
-// that is installed (Chrome, Firefox, WebKit): does it boot without errors,
-// which way does it decode the page images, and do the identity spread and a
-// project spread come out the right way up and complete? Each engine is also
-// run with ?nobitmap, which forces the <img> path that browsers without a
-// working flipped ImageBitmap take (Safari before 17).
+// Dev only: run the site in each installed engine (Chrome, Firefox, WebKit).
+// Checks that it loads without errors and that pages render and turn.
+// Also runs each engine with ?nobitmap, the image path older Safari uses.
 //   node tools/browsers.mjs <url> <outDir> [chrome,firefox,webkit]
 import { chromium, firefox, webkit } from 'playwright';
 import { mkdirSync } from 'node:fs';

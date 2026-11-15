@@ -1,6 +1,5 @@
-// Dev only: a fingerprint of the book's geometry (every sheet's positions,
-// normals and vertex colours) through a set of poses. An optimisation of
-// src/book.js that is meant to change nothing must print the same lines.
+// Dev only: fingerprint the book's geometry through a set of poses. A change
+// to src/book.js that should change nothing must print the same lines.
 //   node tools/geom-hash.mjs
 import * as THREE from 'three';
 import { createHash } from 'node:crypto';

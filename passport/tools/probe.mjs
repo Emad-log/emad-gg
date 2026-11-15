@@ -1,5 +1,4 @@
-// Dev only: a few quick 3D stills from one browser session, for iterating on
-// a change without the full capture.
+// Dev only: take a few 3D stills in one browser session.
 //   node tools/probe.mjs <outDir> shots=closed:0,identity:1,s3:3,s3left:3:-1 w=1440 h=900 dpr=1 q=nodof url=http://127.0.0.1:5190/
 // Each shot is name:spread[:focus[:turnK/p/bend[:pointerX/pointerY]]]; q adds query flags.
 import { chromium } from 'playwright';

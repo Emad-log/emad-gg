@@ -1,6 +1,4 @@
-// A desk for the book to lie on: one satin-finished oak top, drawn once on
-// a canvas (grain, rays, pores, a few soft scuffs), plus a soft contact
-// shadow that sits under the book's footprint. No photos, nothing fetched.
+// The desk: grey felt drawn once on a canvas, plus a soft shadow under the book.
 
 import * as THREE from 'three';
 import { makeNoise, rng } from './noise.js';

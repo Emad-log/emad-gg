@@ -1,8 +1,7 @@
-// Dev only: step page turns frame by frame on a fixed clock and ask every
-// frame which page faces it shows (?ids). A turn must never show a page other
-// than the turning leaf and the two pages it lies between, and once a leaf has
-// landed the page under it must be covered.
-//   node tools/flip-frames.mjs [url] [--before]     (--before: the old limits, to reproduce the flash; ONLY=burst runs the matching sequences)
+// Dev only: step page turns frame by frame in the real renderer and check
+// which page faces each frame shows (?ids). Fails if a covered page is visible.
+//   node tools/flip-frames.mjs [url] [--before]
+//   --before uses the old limits. ONLY=burst runs the matching sequences.
 import { chromium } from 'playwright';
 
 const U = process.argv.find((a) => a.startsWith('http')) || 'http://127.0.0.1:4174/';

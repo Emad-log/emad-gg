@@ -1,4 +1,4 @@
-// Prints the cross-section of the open book near the gutter (debug aid).
+// Dev only: print the cross-section of the open book near the gutter.
 import * as THREE from 'three';
 import { Book } from '../src/book.js';
 

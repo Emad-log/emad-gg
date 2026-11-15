@@ -1,6 +1,5 @@
-// Dev only: does a turning leaf ever pass through its neighbours? (no WebGL)
-// Steps every turn at 60 fps with the same motion as main.js and reports the
-// worst clearance between the turning leaf and the sheets it lies against.
+// Dev only: check that a turning page never passes through its neighbours.
+// Steps every turn at 60 fps with the same motion as main.js. No browser needed.
 //   node tools/flip-check.mjs [--verbose]
 import * as THREE from 'three';
 import { Book, DIM } from '../src/book.js';
