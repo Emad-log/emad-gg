@@ -17,7 +17,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { ENTRIES, RESEARCH, SECTIONS, TABS, PERSON, LINKS } from './content.js';
 import { Thumb } from './hand.js';
-import { makeHoloMask } from './holo.js';
+import { makeHoloMask, makeHoloMask2, makeInsideFrontMask, makeChipMask, makeBackMask, THERMO, VLI } from './holo.js';
 
 // boot timings (ms since navigation), read by the tools: window.__passport.boot
 const BOOT = {}; const mark = (k) => { BOOT[k] = Math.round(performance.now()); };
@@ -201,6 +201,12 @@ const WIN = (() => {
 // band crosses the steered point in the current pose; a page that lifts or
 // bows then carries the band across itself as its own normal turns.
 const GLARE = { n: { value: new THREE.Vector3(0, 1, 0) }, w: { value: 1 } }; // w: band width (narrower on a narrow screen)
+// Page-wide tilt for the devices that change with the angle as a whole (the
+// lens image, the colour-shifting inks): the glare's own steer, -1..1.
+const TILT = { value: new THREE.Vector2(0.3, -0.3) };
+// The heat-sensitive leaf: warmed by a cursor resting on it or a finger
+// pressed on it, it fades out, and comes back slowly once let go.
+const HEAT = { value: 0 }, heat = { hover: false, touch: false };
 const glare = { x: 0.3, y: -0.3, restX: 0.3, restY: -0.3, angle: 0.96 }; // rest: across the right of the lower page, clear of most of the type; the band leans 55 degrees
 const _gN = new THREE.Vector3(), _gP = new THREE.Vector3(), _gV = new THREE.Vector3(), _gR = new THREE.Vector3(), _gA = new THREE.Vector3();
 function updateGlare(dt) {
@@ -216,6 +222,9 @@ function updateGlare(dt) {
   const ty = Math.max(-1, Math.min(1, by - devTilt.y * 1.4)) + moving * 0.04 * Math.sin(clock * 0.23 + 1.7);
   const k = moving ? Math.min(1, dt * 8) : 1;
   glare.x += (tx - glare.x) * k; glare.y += (ty - glare.y) * k;
+  TILT.value.set(glare.x, glare.y);
+  const warm = heat.hover || heat.touch;
+  HEAT.value += ((warm ? 1 : 0) - HEAT.value) * Math.min(1, dt * (warm ? 3.2 : 0.55));
   // the point on the framed passport where the reflection should fall
   const hh = cam.d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), hw = hh * camera.aspect;
   _gP.set(cam.x + glare.x * hw, cam.y + glare.y * hh, 0);
@@ -401,6 +410,9 @@ async function boot() {
   // the Kinegram's mask (linear data, drawn once; see src/holo.js)
   const HOLO_TEX = new THREE.CanvasTexture(makeHoloMask());
   HOLO_TEX.colorSpace = THREE.NoColorSpace; HOLO_TEX.anisotropy = anisotropy;
+  // and the other optically variable things, each a small mask drawn once (src/holo.js)
+  const maskTex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = anisotropy; return t; };
+  const HOLO2_TEX = maskTex(makeHoloMask2()), INK_TEX = maskTex(makeInsideFrontMask()), CHIP_TEX = maskTex(makeChipMask()), BACK_TEX = maskTex(makeBackMask());
   // --- materials
   const NAVY = new THREE.Color('#101e2f');
   const coverOuter = new THREE.MeshPhysicalMaterial({
@@ -444,22 +456,68 @@ async function boot() {
     color: NAVY, roughness: 0.8, metalness: 0, normalMap: grainN, normalScale: new THREE.Vector2(0.75, 0.75),
     sheen: 0.1, sheenRoughness: 0.6, sheenColor: new THREE.Color('#2c3a5e'), specularIntensity: 0.42, envMapIntensity: 0.5,
   });
+  // the back cover: a large maple leaf pressed into the leatherette (it shows
+  // only where light rakes across its groove) and red metallic-foil leaves
+  // climbing the outer edge, with the same light behaviour as the front's gold
+  backOuter.onBeforeCompile = (sh) => {
+    sh.uniforms.glareN = GLARE.n; sh.uniforms.glareW = GLARE.w; sh.uniforms.backMap = { value: BACK_TEX };
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vBUv;\nvoid main() {').replace('#include <uv_vertex>', '#include <uv_vertex>\n  vBUv = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 glareN;\nuniform float glareW;\nuniform sampler2D backMap;\nvarying vec2 vBUv;\nvoid main() {')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {
+        vec2 e = vec2( 1.2 / 528.0, 1.2 / 750.0 );
+        float gx = texture2D( backMap, vBUv + vec2( e.x, 0.0 ) ).g - texture2D( backMap, vBUv - vec2( e.x, 0.0 ) ).g;
+        float gy = texture2D( backMap, vBUv + vec2( 0.0, e.y ) ).g - texture2D( backMap, vBUv - vec2( 0.0, e.y ) ).g;
+        normal = normalize( normal + tbn * vec3( gx, gy, 0.0 ) * 1.25 ); // a groove: its walls face each other
+      }`)
+      .replace('#include <opaque_fragment>', `{
+        float fm = texture2D( backMap, vBUv ).r;
+        vec3 vd = normalize( vViewPosition );
+        vec3 Rm = ( vec4( reflect( -vd, normal ), 0.0 ) * viewMatrix ).xyz;
+        float bm = dot( Rm, glareN ) / glareW;
+        float fl = exp( -pow( bm / 0.3, 2.0 ) ), glint = exp( -pow( bm / 0.04, 2.0 ) ) * 2.2 + exp( -pow( bm / 0.14, 2.0 ) ) * 0.5;
+        vec3 red = vec3( 0.5, 0.06, 0.07 );
+        outgoingLight = mix( outgoingLight, red * ( 0.3 + 0.7 * fl ) + red * glint + vec3( 1.0, 0.62, 0.58 ) * glint * 0.12, fm );
+      }
+      #include <opaque_fragment>`);
+  };
   withContactAO(backOuter, 'back');
   const coverEdge = new THREE.MeshStandardMaterial({ color: '#1b2c44', roughness: 0.6, vertexColors: true });
-  const paper = (page, thru = 0.22) => {
+  const paper = (page, thru = 0.22, ink = null) => {
     const m = new THREE.MeshStandardMaterial({
       map: tex(page.canvas), color: '#ebe8e2', roughness: 0.74, metalness: 0, vertexColors: true, specularIntensity: 0.3, // matte paper with a faint sheen // uncoated paper still rolls off a soft sheen
       normalMap: paperN, normalScale: new THREE.Vector2(0.38, 0.38), // paper tooth
     });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.glareN = GLARE.n; sh.uniforms.glareW = GLARE.w; sh.uniforms.keyDirW = { value: KEY_DIR }; sh.uniforms.thru = { value: thru };
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 glareN, keyDirW;\nuniform float thru, glareW;\nvoid main() {')
+      sh.uniforms.inkMap = { value: ink }; sh.uniforms.tiltV = TILT;
+      sh.fragmentShader = (ink ? '#define INK_MAP\n' : '') + sh.fragmentShader.replace('void main() {', 'uniform vec3 glareN, keyDirW;\nuniform float thru, glareW;\nuniform sampler2D inkMap;\nuniform vec2 tiltV;\nvoid main() {')
         .replace('#include <opaque_fragment>', `{
           vec3 vd = normalize( vViewPosition );
           vec3 R = ( vec4( reflect( -vd, normal ), 0.0 ) * viewMatrix ).xyz;
           float bd = dot( R, glareN ) / glareW;
           float sh2 = exp( -pow( bd / 0.3, 2.0 ) ) * 0.014; // uncoated security paper: barely a lift where the light falls, never a streak
           outgoingLight += vec3( 1.0, 0.98, 0.95 ) * sh2; // uncoated paper: a soft matte sheen where the light falls, never a mirror
+          #if defined( INK_MAP ) && defined( USE_MAP )
+          {
+            // Inside the front cover (src/holo.js makeInsideFrontMask). The deer is
+            // printed in optically variable ink: gold-bronze one way, green the
+            // other, each facet of it its own shade, in fine intaglio lines.
+            vec4 im = texture2D( inkMap, vMapUv );
+            float deer = smoothstep( 0.5, 0.58, im.r ), facet = im.r;
+            float s = smoothstep( -0.45, 0.45, tiltV.x * 0.85 - tiltV.y * 0.3 + bd * 0.45 );
+            vec3 ovi = mix( vec3( 0.74, 0.54, 0.2 ), vec3( 0.3, 0.56, 0.22 ), s ) * ( 0.5 + 0.62 * facet );
+            float lines = 0.86 + 0.14 * sin( ( vMapUv.x * 88.0 - vMapUv.y * 125.0 ) * 6.2832 / 0.32 );
+            float lumI = dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) );
+            outgoingLight = mix( outgoingLight, ( 0.55 + 0.35 * lumI ) * ovi * lines, deer * 0.95 ); // a dense metallic ink: it darkens the paper, it doesn't tint it
+            // The snowflake is magnetic colour-shifting ink: a dark teal, with a
+            // bright green bar that rolls along its arms as the page tilts.
+            float pos = 0.5 + 0.46 * clamp( tiltV.x * 0.9 + bd * 0.5, -1.0, 1.0 );
+            float bar = exp( -pow( ( im.b - pos ) / 0.11, 2.0 ) );
+            vec3 fcol = mix( vec3( 0.07, 0.3, 0.27 ), vec3( 0.55, 0.96, 0.36 ), bar * 0.92 );
+            outgoingLight = mix( outgoingLight, vec3( lumI ) * fcol * 1.5 + vec3( 0.3, 0.6, 0.2 ) * bar * 0.05, im.g * 0.95 );
+          }
+          #endif
           // Thin paper glows when the light is behind it: the far side of a
           // page in mid-turn is lit through the sheet, warm, not black.
           vec3 Lv = normalize( ( viewMatrix * vec4( keyDirW, 0.0 ) ).xyz );
@@ -471,12 +529,11 @@ async function boot() {
         }
         #include <opaque_fragment>`);
     };
-    withContactAO(m, 'paper');
+    withContactAO(m, ink ? 'paper-ink' : 'paper'); // the ink define changes the program: its own cache key
     if (page.mats) page.mats.push(m);
     return m;
   };
-  const poly = (page) => { const m = polyMat(page); if (page.mats) page.mats.push(m); return m; };
-  const polyMat = (page, relief = null, holo = 0) => {
+  const polyMat = (page, relief = null, holo = 0, chip = 0) => {
     const m = new THREE.MeshPhysicalMaterial({
       map: tex(page.canvas), color: '#ecebe8', roughness: 0.75, metalness: 0, vertexColors: true,
       clearcoat: 1, clearcoatRoughness: 0.03,
@@ -485,8 +542,9 @@ async function boot() {
     });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.winC = { value: WIN.c }; sh.uniforms.winR = { value: WIN.r }; sh.uniforms.winU = { value: WIN.u }; sh.uniforms.glareN = GLARE.n; sh.uniforms.glareW = GLARE.w; sh.uniforms.holo = { value: holo }; sh.uniforms.holoMap = { value: HOLO_TEX };
+      sh.uniforms.holoMap2 = { value: HOLO2_TEX }; sh.uniforms.chipMap = { value: CHIP_TEX }; sh.uniforms.chip = { value: chip }; sh.uniforms.tiltV = TILT; sh.uniforms.heat = HEAT;
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'uniform vec3 winC, winR, winU, glareN;\nuniform float holo, glareW;\nuniform sampler2D holoMap;\nvoid main() {')
+        .replace('void main() {', 'uniform vec3 winC, winR, winU, glareN;\nuniform float holo, glareW, chip, heat;\nuniform vec2 tiltV;\nuniform sampler2D holoMap, holoMap2, chipMap;\nfloat tactile( vec2 p ) { float b = texture2D( holoMap, p ).b; return smoothstep( 0.15, 0.25, b ) * ( 1.0 - smoothstep( 0.32, 0.4, b ) ); }\nvoid main() {')
         // the room's bright panels mirrored in the laminate read as a milky fog:
         // keep only a fraction of the indirect clear-coat reflection
         .replace('( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat;', '( clearcoatSpecularDirect + clearcoatSpecularIndirect * 0.05 ) * material.clearcoat;')
@@ -518,6 +576,12 @@ async function boot() {
             // little grey; in it, the page washes out toward white
             outgoingLight *= 0.84 + 0.16 * clamp( soft * 0.6 + wide * 0.5, 0.0, 1.0 );
             outgoingLight += vec3( 0.93, 0.96, 1.0 ) * ( core * 0.2 + soft * 0.15 + wide * 0.07 );
+            if ( holo > 0.5 ) {
+              // the laser-engraved type and portrait stand a hair proud of the
+              // page: their edges catch pin-point highlights in the light
+              float edge = clamp( length( clearcoatNormal - nonPerturbedNormal ) * 16.0, 0.0, 1.0 );
+              outgoingLight += vec3( 0.95, 0.97, 1.0 ) * edge * ( exp( -pow( bd / 0.07, 2.0 ) ) * 0.6 + exp( -pow( bd / 0.22, 2.0 ) ) * 0.12 );
+            }
           }
         }
         #ifdef USE_MAP
@@ -550,8 +614,16 @@ async function boot() {
           outgoingLight *= 1.0 - 0.2 * discM - 0.3 * scrollM; // the medallion's disc and the scroll's ribs read darker than the page, the rim and lines bright on it
           outgoingLight += foilWhite * ( discM * ( 0.03 + 0.2 * sel ) + ringM * ( 0.1 + 0.5 * sel ) + scrollM * ( 0.02 + 0.28 * sel ) );
           // the leaves: dark bronze-grey off their angle, silver-white at it
+          // (the medallion's own leaf is the red one, as on the real Kinegram: dark
+          // wine off its angle, bright red on it; the lower leaf stays silver)
+          float redLeaf = leafM * ( 1.0 - step( 0.45, ph ) );
           vec3 leafCol = mix( vec3( 0.25, 0.21, 0.2 ), vec3( 0.93, 0.95, 0.97 ), clamp( sel * 1.1 + near * 0.15, 0.0, 1.0 ) );
-          outgoingLight = mix( outgoingLight, leafCol, leafM * 0.82 );
+          leafCol = mix( leafCol, mix( vec3( 0.36, 0.05, 0.06 ), vec3( 0.86, 0.17, 0.14 ), clamp( sel + near * 0.25, 0.0, 1.0 ) ), redLeaf / max( leafM, 1e-3 ) );
+          outgoingLight = mix( outgoingLight, leafCol, leafM * 0.86 );
+          // its halo: blue-violet tilted one way, a warm white-gold the other
+          vec3 halo = mix( vec3( 0.48, 0.5, 0.96 ), vec3( 1.0, 0.9, 0.64 ), smoothstep( -0.25, 0.25, sw ) );
+          float lumH = dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) );
+          outgoingLight = mix( outgoingLight, halo * ( 0.35 + 0.9 * lumH ), ( ringM * 0.7 + discM * 0.3 ) * clamp( sel * 0.8 + near * 0.35, 0.0, 1.0 ) * 0.6 );
           // a faint gold-to-green tint on the lit lines, never more than a hint
           float lumF = dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) );
           vec3 tint = mix( vec3( 0.86, 0.74, 0.5 ), vec3( 0.55, 0.74, 0.64 ), smoothstep( -0.25, 0.25, sw ) );
@@ -562,8 +634,8 @@ async function boot() {
           float pchM = smoothstep( 0.4, 0.5, pb );
           float pline = smoothstep( 0.72, 0.8, pb ) * ( 1.0 - smoothstep( 0.9, 0.96, pb ) );
           float pleaf = smoothstep( 0.9, 0.97, pb );
-          vec3 pcol = mix( vec3( 0.52, 0.7, 0.5 ), vec3( 0.78, 0.6, 0.4 ), smoothstep( -0.35, 0.35, glareBd * 1.1 + ( hu.x - 0.5 ) * 0.9 - ( hu.y - 0.1 ) * 0.4 ) );
-          outgoingLight = mix( outgoingLight, outgoingLight * pcol * 1.18 + pcol * 0.04, pchM * ( 0.12 + 0.18 * near ) * ( 0.7 + 0.3 * sin( hu.y * 140.0 + hu.x * 90.0 ) ) );
+          vec3 pcol = mix( vec3( 0.42, 0.76, 0.38 ), vec3( 0.92, 0.56, 0.3 ), smoothstep( -0.35, 0.35, glareBd * 1.1 + ( hu.x - 0.5 ) * 0.9 - ( hu.y - 0.1 ) * 0.4 ) );
+          outgoingLight = mix( outgoingLight, outgoingLight * pcol * 1.18 + pcol * 0.04, pchM * ( 0.2 + 0.32 * near ) * ( 0.65 + 0.35 * sin( hu.y * 140.0 + hu.x * 90.0 ) * sin( hu.x * 210.0 - hu.y * 60.0 ) ) );
           outgoingLight += foilWhite * ( pline * 0.38 + pleaf * 0.1 ) * ( 0.25 + 0.75 * near );
           // optically variable ink: the gold leaf turns green as the light comes onto it
           float om = smoothstep( 0.0, 0.01, hu.x - 0.6 ) * smoothstep( 0.0, 0.01, 0.71 - hu.x ) * smoothstep( 0.0, 0.01, hu.y - 0.872 ) * smoothstep( 0.0, 0.01, 0.948 - hu.y );
@@ -572,6 +644,63 @@ async function boot() {
           vec3 ovi = mix( vec3( 0.8, 0.66, 0.36 ), vec3( 0.46, 0.6, 0.52 ), turn ); // colour-shifting ink: muted bronze-gold turning to a grey-green
           float lum = dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) );
           outgoingLight = mix( outgoingLight, ovi * ( 0.45 + 0.9 * lum ) + ovi * 0.2 * turn, gold * 0.85 );
+          // --- the second mask (src/holo.js makeHoloMask2)
+          vec4 h2 = texture2D( holoMap2, hu );
+          float xm = hu.y * 123.0, ym = hu.x * 87.0; // content millimetres
+          // The clear window round the second portrait: no print in it, a little
+          // of the dark beyond showing through, a shadow line inside its edge and
+          // a rim that lights up as the glare crosses it.
+          float winI = smoothstep( 0.5, 0.58, h2.b );
+          float rimD = smoothstep( 0.74, 0.8, h2.b ) * ( 1.0 - smoothstep( 0.88, 0.94, h2.b ) );
+          float rimB = smoothstep( 0.93, 0.98, h2.b );
+          outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.88, 0.91, 0.94 ) + vec3( 0.01, 0.015, 0.02 ), winI * 0.6 );
+          outgoingLight *= 1.0 - rimD * 0.32;
+          outgoingLight += vec3( 0.96, 0.98, 1.0 ) * rimB * ( 0.12 + 0.88 * exp( -pow( glareBd / 0.12, 2.0 ) ) ) * 0.75;
+          // The variable laser image: a leaf-shaped lens of fine ribs. Tilted one
+          // way it shows the portrait, the other way a number; between, both.
+          float vl = smoothstep( 0.3, 0.38, h2.r );
+          if ( vl > 0.001 ) {
+            float vnum = smoothstep( 0.8, 0.95, h2.r );
+            float t = smoothstep( -0.32, 0.32, tiltV.x + glareBd * 0.5 );
+            vec2 lc = vec2( xm - ${VLI.x.toFixed(2)}, ym - ${VLI.y.toFixed(2)} ) / ${VLI.s.toFixed(2)};
+            vec2 puv = vec2( ( 20.6 + lc.y * 15.5 ) / 87.0, ( 110.0 + lc.x * 12.0 ) / 123.0 ); // the second portrait's engraving, seen again through the lens
+            float pl = dot( texture2D( map, puv ).rgb, vec3( 0.3, 0.59, 0.11 ) );
+            float photoF = clamp( ( pl / 0.8 - 0.6 ) * 1.3 + 0.7, 0.15, 1.05 );
+            float lens = 0.5 + 0.5 * sin( ym * 6.2832 / 0.42 );
+            float numF = mix( 0.96, 0.22, vnum );
+            float vrim = smoothstep( 0.55, 0.6, h2.r ) * ( 1.0 - smoothstep( 0.66, 0.72, h2.r ) );
+            float f = mix( mix( photoF, 1.0, 0.15 ), numF, t ) * ( 0.88 + 0.14 * lens );
+            outgoingLight = mix( outgoingLight, outgoingLight * 0.94 * f, vl );
+            outgoingLight += vec3( 0.9, 0.95, 1.0 ) * vl * lens * exp( -pow( glareBd / 0.1, 2.0 ) ) * 0.14; // the ribs catch the light
+            outgoingLight = mix( outgoingLight, outgoingLight * 0.72 + vec3( 0.95, 0.97, 1.0 ) * 0.4 * exp( -pow( glareBd / 0.15, 2.0 ) ), vrim * 0.7 ); // its rim, dark, lit where the glare crosses
+          }
+          // The heat-sensitive leaf: red ink that clears when warmed (heat 0..1)
+          outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.86, 0.12, 0.11 ), h2.g * ( 1.0 - smoothstep( 0.05, 0.95, heat ) ) * 0.9 );
+          // Tactile relief: small leaves pressed into the plastic, seen only as
+          // light catches one edge of each and the other falls into shade.
+          if ( xm > 40.0 && xm < 82.0 && ym > 53.0 && ym < 65.0 ) {
+            vec2 e = vec2( 1.5 / 522.0, 1.5 / 738.0 );
+            float gx = tactile( hu + vec2( e.x, 0.0 ) ) - tactile( hu - vec2( e.x, 0.0 ) );
+            float gy = tactile( hu + vec2( 0.0, e.y ) ) - tactile( hu - vec2( 0.0, e.y ) );
+            float rak = ( gx * 0.7 + gy * 0.7 ) * ( glareBd > 0.0 ? 1.0 : -1.0 );
+            float n2 = exp( -pow( glareBd / 0.3, 2.0 ) );
+            outgoingLight += vec3( 0.95, 0.97, 1.0 ) * max( rak, 0.0 ) * ( 0.1 + 0.55 * n2 );
+            outgoingLight *= 1.0 - max( -rak, 0.0 ) * ( 0.1 + 0.22 * n2 );
+          }
+        }
+        if ( chip > 0.5 ) {
+          // The back of the data page (src/holo.js makeChipMask): a clear hexagonal
+          // window with the chip module and its antenna coil inside the plastic.
+          vec4 cm = texture2D( chipMap, vMapUv );
+          float cwin = smoothstep( 0.5, 0.58, cm.r ), crim = smoothstep( 0.93, 0.98, cm.r );
+          float carrier = smoothstep( 0.4, 0.46, cm.g ) * ( 1.0 - smoothstep( 0.9, 0.96, cm.g ) ), die = smoothstep( 0.9, 0.96, cm.g );
+          float nearC = exp( -pow( glareBd / 0.2, 2.0 ) ), coreC = exp( -pow( glareBd / 0.06, 2.0 ) );
+          outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.8, 0.84, 0.88 ), cwin * 0.6 );
+          vec3 copper = vec3( 0.72, 0.42, 0.26 );
+          outgoingLight = mix( outgoingLight, copper * ( 0.28 + 0.5 * nearC ) + vec3( 1.0, 0.8, 0.6 ) * coreC * 0.5, cm.b * cwin * 0.6 );
+          outgoingLight = mix( outgoingLight, mix( outgoingLight * vec3( 0.42, 0.42, 0.44 ), vec3( 0.32, 0.3, 0.27 ), 0.5 ) * ( 0.85 + 0.5 * nearC ), carrier * 0.8 ); // the epoxy carrier, seen through the plastic
+          outgoingLight = mix( outgoingLight, vec3( 0.62, 0.5, 0.34 ) * ( 0.42 + 0.6 * nearC ) * ( 0.85 + 0.15 * sin( vMapUv.x * 87.0 * 18.0 ) ) + vec3( 1.0, 0.9, 0.7 ) * coreC * 0.5, die * 0.9 ); // the die: dull gold, fine-ruled
+          outgoingLight += vec3( 0.96, 0.98, 1.0 ) * crim * ( 0.1 + 0.9 * nearC ) * 0.6;
         }
         #endif
         #include <opaque_fragment>`);
@@ -586,7 +715,8 @@ async function boot() {
   const leafMats = [];
   // leaf 0: polycarbonate data page / contents
   polyData = polyMat(pages.data, polyN, 1); pages.data.mats.push(polyData); // (its relief map arrives with the page)
-  leafMats.push([polyData, poly(pages.contents), polyEdge]);
+  const polyBack = polyMat(pages.contents, null, 0, 1); pages.contents.mats.push(polyBack);
+  leafMats.push([polyData, polyBack, polyEdge]);
   leafMats.push([paper(pages.p0), paper(pages.p1), edgeMat('#d4e2d2', 'projects')]);
   leafMats.push([paper(pages.p2), paper(pages.p3), edgeMat('#d2e0d8', 'projects')]);
   leafMats.push([paper(pages.p4), paper(pages.p5), edgeMat('#d6e2cf', 'projects')]);
@@ -594,7 +724,7 @@ async function boot() {
   const blankMatR = paper(blankR), blankMatV = paper(blankV), blankEdge = edgeMat('#e6dcc6', null);
   for (let i = 5; i < 1 + DIM.nPaper; i++) leafMats.push([blankMatR, blankMatV, blankEdge]);
 
-  const insideFront = paper(pages.insideFront, 0.08); // cover board passes no light; this is only the room's bounce
+  const insideFront = paper(pages.insideFront, 0.08, INK_TEX); // cover board passes no light; this is only the room's bounce
   const insideBack = paper(pages.insideBack, 0.08);
   book = new Book({
     cover: [coverOuter, insideFront, coverEdge],
@@ -985,6 +1115,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
   const lp = localPoint();
   const c = candidate(lp);
   const touchMode = isNarrow();
+  if (e.pointerType === 'touch') heat.touch = onThermo(hit()); // a finger held on the red leaf warms it
   if (!c && !touchMode && !hit()) return;
   canvasEl.setPointerCapture(e.pointerId);
   // (what exactly is under the pointer is only needed if this turns out to be
@@ -1133,7 +1264,8 @@ function endDrag(e) {
 }
 canvasEl.addEventListener('pointerup', endDrag);
 canvasEl.addEventListener('pointercancel', endDrag);
-canvasEl.addEventListener('pointerleave', () => { hover = null; hoverAt.inside = hoverAt.dirty = false; pointer.x = pointer.y = 0; pointer.on = false; });
+for (const ev of ['pointerup', 'pointercancel']) canvasEl.addEventListener(ev, () => { heat.touch = false; });
+canvasEl.addEventListener('pointerleave', () => { heat.hover = false; hover = null; hoverAt.inside = hoverAt.dirty = false; pointer.x = pointer.y = 0; pointer.on = false; });
 
 let hover = null, hoverLink = null;
 // Desktop hover (cursor, corner peek, link under the pointer): a mouse sends
@@ -1153,6 +1285,7 @@ function stepHover() {
   const lp = localPoint(), c = candidate(lp), h = c || !anims.size ? hit() : null;
   hover = c && !anims.size ? c : null;
   hoverLink = linkAt(h);
+  heat.hover = onThermo(h);
   const cur = hoverLink ? 'pointer' : c || h ? 'grab' : 'default';
   if (canvasEl.style.cursor !== cur) canvasEl.style.cursor = cur;
 }
@@ -1176,6 +1309,14 @@ function stepPeek(dt) {
   }
 }
 
+// is this hit on the heat-sensitive leaf of the data page?
+function onThermo(h) {
+  if (!h || !h.uv) return false;
+  const f = faces[h.object.userData.sheet], pg = f && f[h.face.materialIndex];
+  if (!pg || pg !== pages.data) return false;
+  const x = h.uv.y * pg.H, y = h.uv.x * pg.W; // landscape content mm (as linkAt)
+  return Math.hypot(x - THERMO.x, y - THERMO.y) < THERMO.s * 0.75;
+}
 function linkAt(h) {
   if (!h || !h.uv) return null;
   const key = h.object.userData.sheet;
@@ -1568,6 +1709,7 @@ window.__passport = {
   setFocus(f) { focusT = f; pendingFocus = null; }, // test hook: read one page (phones)
   setPointer(x, y, on = true) { pointer.x = pointer.sx = x; pointer.y = pointer.sy = y; pointer.on = on; }, // test hook: steer the glare (-1..1)
   setTurn(k, p, bend = 0) { const T = turnable(k); T.p = p; T.bend = bend; T.twist = 0; }, // test hook: pose one leaf mid-turn
+  setHeat(v) { HEAT.value = v; }, // test hook: the red leaf warmed (1) or cool (0)
   tilt: () => ({ on: devTilt.on, x: +devTilt.sx.toFixed(3), y: +devTilt.sy.toFixed(3) }),
   tune: TUNE,
   // test hook: let go of a held page exactly as endDrag does (k, where it is, how it is bent, its speed, where it settles)
