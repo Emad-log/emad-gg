@@ -10,11 +10,9 @@ import * as TX from './textures.js';
 // which is what stalled the first turn of every page.
 import BAKED from './baked/pages.json';
 const BAKED_URL = import.meta.glob('./baked/*.webp', { eager: true, query: '?url', import: 'default' });
-import { makeBackdrop } from './backdrop.js';
 import { makeDesk } from './desk.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { ENTRIES, RESEARCH, SECTIONS, TABS, PERSON, LINKS } from './content.js';
@@ -106,19 +104,21 @@ const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, al
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 0.74; // pages were overexposing
+renderer.toneMappingExposure = 0.8; // (0.74 on the dark desk: pages overexposed; on white they read a little dull and yellow)
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(26, 1, 6, 400); // near 6: nothing sits closer, and sheets 0.04 mm apart get three times the depth precision
 scene.add(camera);
-const backdrop = makeBackdrop(camera);
-// Depth of field with a dead zone: everything within a few centimetres of
-// the book stays pin sharp (the engraving and paper edges never soften) and
-// only the desk running away behind it falls out of focus. ?nodof turns it off.
+// The page is white, so the book is drawn on a transparent background and
+// laid over white at the very end. (Tone mapping and the colour grade belong
+// to the book; a white page is not "exposed" to anything and must stay
+// #ffffff.) The pipeline: render with alpha, un-premultiply so the tone
+// mapping sees true colours, tone map, then grade the book and composite it
+// over white. ?nodof is kept as a name for "no post-processing" in the tools.
 const useDOF = !params.has('nodof') && !IDS;
-let composer = null, bokehPass = null;
+let composer = null;
 if (useDOF) {
   // The composer renders into its own target, where the canvas's antialias
   // flag does not apply: without samples every fine line aliased, and the
@@ -126,30 +126,27 @@ if (useDOF) {
   const rt = new THREE.WebGLRenderTarget(viewW() * renderer.getPixelRatio(), viewH() * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
-  bokehPass = new BokehPass(scene, camera, { focus: 50, aperture: 0.0024, maxblur: 0.016 }); // the surface falls off fast past the book
-  bokehPass.materialBokeh.fragmentShader = bokehPass.materialBokeh.fragmentShader.replace(
-    'float factor = ( focus + viewZ );',
-    'float factor0 = ( focus + viewZ ); float factor = sign( factor0 ) * max( 0.0, abs( factor0 ) - 4.2 ); // the book stays sharp, its far edge just softens');
-  composer.addPass(bokehPass);
-  composer.addPass(new OutputPass());
-  // lens vignette and a whisper of grain, so a still reads as a photograph
+  const FSQ_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }';
   composer.addPass(new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, seed: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float seed; varying vec2 vUv;
-      float h( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) + seed ) * 43758.5453 ); }
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: FSQ_VERT,
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+      void main() { vec4 c = texture2D( tDiffuse, vUv ); gl_FragColor = vec4( c.a > 0.0 ? c.rgb / c.a : vec3( 0.0 ), c.a ); }`,
+  }));
+  composer.addPass(new OutputPass());
+  composer.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: FSQ_VERT,
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
       void main() {
         vec4 c = texture2D( tDiffuse, vUv );
-        vec2 d = vUv - 0.5; d.x *= 1.15;
-        float v = smoothstep( 1.05, 0.2, length( d ) );
-        c.rgb *= mix( 0.84, 1.0, v ); // soft, neutral
-        // phone-photo grade: a gentle S-curve and a little more colour
+        // phone-photo grade for the book: a little more colour and a gentle S-curve
         float lum = dot( c.rgb, vec3( 0.299, 0.587, 0.114 ) );
         c.rgb = mix( vec3( lum ), c.rgb, 1.16 );
         c.rgb = clamp( c.rgb, 0.0, 1.0 );
         c.rgb = c.rgb * c.rgb * ( 3.0 - 2.0 * c.rgb ) * 0.35 + c.rgb * 0.65;
-        c.rgb += ( h( vUv * 1000.0 ) - 0.5 ) * 0.034; // photographic grain
-        gl_FragColor = c;
+        // over white: the book where it is, the soft shadow where it is dark, pure white elsewhere
+        gl_FragColor = vec4( mix( vec3( 1.0 ), c.rgb, c.a ), 1.0 );
       }`,
   }));
 }
@@ -158,10 +155,12 @@ if (useDOF) {
 // just there so a grazing flare crosses part of the word.
 // The book lies on a desk. tilt = camera elevation away from straight down
 // (bigger shows more page edge); spin = the book's turn on the desk.
-const POSE = { tiltRead: 0.42, tiltReadTurned: 0.36, tilt: 0.7 /* the closed cover faces the visitor: it is read first */, tiltOpen: 0.76, tiltTurned: 0.62, spinClosed: -0.24, spinOpen: 0.04, spinTurned: 0.08, tiltPhone: 0.6, spinPhone: -0.16, tiltOpenPhone: 0.56, tiltTurnedPhone: 0.5 };
+// White version: the book faces the camera square on in every state (closed,
+// open, turned), with no tilt, spin or sway, so it is aligned and centred.
+const POSE = { tiltRead: 0, tiltReadTurned: 0, tilt: 0, tiltOpen: 0, tiltTurned: 0, spinClosed: 0, spinOpen: 0, spinTurned: 0, tiltPhone: 0, spinPhone: 0, tiltOpenPhone: 0, tiltTurnedPhone: 0 };
 function closedFoilReflection() {
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -POSE.tilt)
-    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.035 + POSE.spinClosed));
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), POSE.spinClosed));
   const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
   const p = new THREE.Vector3(3.3, 4.3, 0.25).applyQuaternion(q); // the 'D' of EMAD
   const v = p.sub(new THREE.Vector3(0, 0, 58)).normalize();
@@ -172,7 +171,7 @@ function closedFoilReflection() {
 // over the upper right of the page (ghost image side), clear of the fields.
 function identityReflection(lx, ly) {
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -POSE.tiltTurned)
-    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2 + 0.035 + POSE.spinTurned))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2 + POSE.spinTurned))
     .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(Math.PI - DIM.openAngle) / 2));
   const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
   const p = new THREE.Vector3(lx, ly, 0).applyQuaternion(q);
@@ -237,7 +236,7 @@ function updateGlare(dt) {
 scene.environment = env.texture;
 scene.environmentIntensity = 0.45; // soft fill only; the key does the modelling
 
-const key = new THREE.SpotLight(0xffefdc, 10.0, 0, 0.36, 1.0, 0); // one clear directional key, neutral-warm, feathered
+const key = new THREE.SpotLight(0xfff9f2, 10.0, 0, 0.36, 1.0, 0); // one clear directional key, near-neutral so paper reads white on a white page, feathered
 key.position.copy(KEY_DIR).multiplyScalar(60);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
@@ -250,7 +249,7 @@ key.shadow.intensity = 0.9; // real contact shadows
 key.shadow.blurSamples = 16;
 scene.add(key);
 scene.add(key.target);
-const fill = new THREE.HemisphereLight(0xe8ecf2, 0x8a6a50, 0.14); // warm bounce off the desk
+const fill = new THREE.HemisphereLight(0xeef1f5, 0xb9b2aa, 0.14); // neutral bounce off the white page
 scene.add(fill);
 // a cool window off to the left: soft, wide, no shadow; it modulates the
 // surface and the sheen and stops the scene reading as a dark void
@@ -264,7 +263,7 @@ const holder = new THREE.Group();
 const vtilt = new THREE.Group();
 const center = new THREE.Group();
 scene.add(holder); holder.add(vtilt); vtilt.add(center);
-const desk = makeDesk(renderer.capabilities.getMaxAnisotropy(), matchMedia('(pointer: coarse)').matches || innerWidth < 720);
+const desk = makeDesk();
 mark('desk');
 scene.add(desk.group);
 const _deskInv = new THREE.Matrix4(), _v = new THREE.Vector3();
@@ -796,24 +795,24 @@ function pose(dt) {
   const fAbs = Math.abs(focusS) * openK;
   if (STILL || reduced) readS = readT; else readS += (readT - readS) * Math.min(1, dt * (readT > readS ? 1.0 : 3.4));
   const readE = readS * readS * (3 - 2 * readS) * openK;
-  const tilt = tilt0 + ((rollAmt > 0.5 ? POSE.tiltReadTurned : POSE.tiltRead) - (isNarrow() ? 0.17 : 0) - tilt0) * readE - 0.1 * fAbs;
+  const tilt = 0; void tilt0; // square to the screen
   const idle = reduced || STILL ? 0 : 1;
   pointer.sx += (pointer.x - pointer.sx) * Math.min(1, dt * 3);
   pointer.sy += (pointer.y - pointer.sy) * Math.min(1, dt * 3);
-  const sx = idle * (0.016 * Math.sin(clock * 0.53) + 0.008 * Math.sin(clock * 1.31 + 2));
-  const sy = idle * (0.02 * Math.sin(clock * 0.41 + 1) + 0.007 * Math.sin(clock * 1.07));
+  const sx = 0;
+  const sy = 0;
   const introE = introLift();
-  const sz = idle * 0.006 * Math.sin(clock * 0.37 + 4) + 0.07 * introE;
+  const sz = 0.07 * introE;
   devTilt.sx += (devTilt.x - devTilt.sx) * Math.min(1, dt * 6); devTilt.sy += (devTilt.y - devTilt.sy) * Math.min(1, dt * 6);
-  const px = (reduced ? 0 : 1) * (pointer.sx * 0.07 + devTilt.sx * 0.12), py = (reduced ? 0 : 1) * (pointer.sy * 0.05 + devTilt.sy * 0.1);
+  const px = 0, py = 0; // (the pointer steers the glare only; it never tips the book)
   const qX = _q1.setFromAxisAngle(AX, -tilt + sx - py);
   // sway and pointer parallax move the whole world (desk and book), like a
   // hand-held camera; the book only ever turns about the desk normal
   const qY = _q2.setFromAxisAngle(AY, sy + px);
-  const qZ = _q3.setFromAxisAngle(AZ, r + spin + 0.035 + sz);
+  const qZ = _q3.setFromAxisAngle(AZ, r + spin + sz);
   desk.group.quaternion.copy(qX).multiply(qY);
   holder.quaternion.copy(desk.group.quaternion).multiply(qZ);
-  holder.position.set(0, idle * 0.05 * Math.sin(clock * 0.7), 0);
+  holder.position.set(0, 0, 0); void idle;
   desk.group.position.copy(holder.position);
 
   // symmetric V when open
@@ -828,22 +827,21 @@ function pose(dt) {
     const zb = bookBottom();
     desk.top.position.z = zb - 0.002;
     desk.props.position.z = zb;
-    desk.props.visible = params.has('props'); // props only ever showed cropped at the frame edge
-    desk.spin.rotation.z = r + spin + 0.035 + sz;
+    desk.spin.rotation.z = r + spin + sz;
     desk.shadow.position.set(0, 0, zb + 0.004);
-    desk.shadow.scale.set(((maxX - minX) / 0.8 + 0.5) * (1 + 0.22 * introE), (DIM.coverH / 0.84 + 0.5) * (1 + 0.22 * introE), 1);
-    desk.shadow.material.opacity = 1 - 0.6 * introE; // the shadow tightens and darkens as it lands
+    desk.off.position.set(0.28, -0.55, 0); // the light is up and to the left: the shadow falls a little down and right
+    desk.setShadow(maxX - minX, DIM.coverH, 1 + 1.4 * introE, 1 - 0.55 * introE); // softer and fainter while it lands
   }
   // lift the book off the desk along its normal while it lands
   if (introE > 0) holder.position.addScaledVector(_pv.set(0, 0, 1).applyQuaternion(desk.group.quaternion), 2.2 * introE);
 
   // framing target from the un-swayed pose
-  const qb = _q4.setFromAxisAngle(AX, -tilt).multiply(_q5.setFromAxisAngle(AZ, r + spin + 0.035));
+  const qb = _q4.setFromAxisAngle(AX, -tilt).multiply(_q5.setFromAxisAngle(AZ, r + spin));
   const H = DIM.coverH / 2;
   const pts = _pts; let np = 0;
   // desktop identity view: frame the data card and most of the facing page,
   // letting the top of the facing page run off frame, like a close photo
-  const fitMinX = !isNarrow() && rollAmt > 0.5 ? minX * (1 - 0.14 * (rollAmt - 0.5) * 2) : minX; // keep the skyline in view
+  const fitMinX = minX; // White version: the whole book is framed and centred on the identity spread too (the old close crop let the top page run off the screen)
   const gm = 0.3, fr = Math.max(0, focusS) * openK, fl = Math.max(0, -focusS) * openK;
   let lo = fitMinX + (-gm - fitMinX) * fr, hi = maxX + (gm - maxX) * fl; // one page, just past the gutter
   let yLo = -H, yHi = H;
@@ -858,8 +856,10 @@ function pose(dt) {
   const capFrac = narrow ? captionFrac : 0;   // part of the screen kept for the caption
   // open spreads fill the frame on desktop; phones keep the whole book with room around it
   const fillK = Math.min(1, book.cover.p * 1.4);
-  const closedK = 1 - fillK; // the closed book is a rotated rectangle: its bbox has empty corners, so frame tighter
-  const mx = narrow ? 0.9 + 0.05 * readE - 0.05 * fAbs : 1.02 + 0.06 * fillK + 0.03 * readE - 0.1 * closedK, my = narrow ? 0.94 + 0.03 * readE : 1.02 + 0.04 * fillK + 0.02 * readE - 0.1 * closedK; // the passport fills the frame
+  // White version: the book is framed with white room round it. Closed, it
+  // stands about three quarters of the screen's height (or four fifths of a
+  // phone's width); open spreads grow to just under nine tenths.
+  const mx = narrow ? 0.8 + 0.08 * fillK + 0.04 * readE - 0.05 * fAbs : 0.74 + 0.16 * fillK + 0.03 * readE, my = narrow ? 0.8 + 0.14 * fillK + 0.03 * readE : 0.74 + 0.16 * fillK + 0.02 * readE;
   let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
   for (const p of pts) { minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x); miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y); }
   // on phones with the hand on, nudge the book left so the hand has room
@@ -1286,7 +1286,6 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  backdrop.fit();
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   captionFrac = 0; // nothing on screen but the passport
   // phones: a tall frame sees far more desk than the key light's pool, which
@@ -1296,7 +1295,6 @@ function resize() {
   // The depth-of-field pass draws the whole scene a second time (for depth)
   // and blurs it. On a phone the book fills the frame and nothing behind it
   // is far enough to blur, so that work bought nothing: skip it there.
-  if (bokehPass) bokehPass.enabled = !n;
   key.angle = n ? 0.78 : 0.36;
   fill.intensity = n ? 0.3 : 0.14;
   windowLight.intensity = n ? 1.8 : 1.3;
@@ -1415,11 +1413,7 @@ function frame(now) {
   placeTabs();
   updateCaption();
   const ph3 = PHASES ? performance.now() : 0;
-  if (composer) {
-    // focus a little up the page so the near lower corner, hand and arm soften
-    bokehPass.uniforms.focus.value = camera.position.distanceTo(holder.position) + 0.3;
-    composer.render();
-  } else renderer.render(scene, camera);
+  if (composer) composer.render(); else renderer.render(scene, camera);
   if (PHASES) PHASES.push([ph0, ph1 - ph0, ph2 - ph1, ph3 - ph2, performance.now() - ph3]); // upload, book, pose and DOM, render
   if (man && man.done && dt > 0) { const d = man.done; man.done = null; d({ ids: IDS ? readIds() : null, anims: anims.size, leaves: [book.cover, ...book.turn.slice(0, 6)].map((T) => [T.p, T.bend, T.twist]) }); }
   requestAnimationFrame(frame);
@@ -1512,7 +1506,7 @@ function placeHands(dt) {
 
 // test hooks for screenshots
 window.__passport = {
-  hands, CONTACT,
+  hands, CONTACT, desk,
   goTo, setSpread(s) { anims.clear(); for (let k = 0; k <= MAX_SPREAD; k++) { const T = turnable(k); T.p = k < s ? 1 : 0; T.bend = 0; T.twist = 0; } targetSpread = s; cam.init = false; },
   get book() { return book; },
   ready: () => live && (!(STILL || IDS) || pagesLoaded()), // stills wait for every page image; a visitor does not
