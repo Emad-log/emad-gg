@@ -17,6 +17,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { ENTRIES, RESEARCH, SECTIONS, TABS, PERSON, LINKS } from './content.js';
 import { Thumb } from './hand.js';
+import { makeHoloMask } from './holo.js';
 
 // boot timings (ms since navigation), read by the tools: window.__passport.boot
 const BOOT = {}; const mark = (k) => { BOOT[k] = Math.round(performance.now()); };
@@ -397,6 +398,9 @@ async function boot() {
     if (!loadsLeft) mark('pages');
   };
 
+  // the Kinegram's mask (linear data, drawn once; see src/holo.js)
+  const HOLO_TEX = new THREE.CanvasTexture(makeHoloMask());
+  HOLO_TEX.colorSpace = THREE.NoColorSpace; HOLO_TEX.anisotropy = anisotropy;
   // --- materials
   const NAVY = new THREE.Color('#101e2f');
   const coverOuter = new THREE.MeshPhysicalMaterial({
@@ -421,10 +425,15 @@ async function boot() {
         vec3 Ns = normalize( mix( nonPerturbedNormal, normal, 0.18 ) ); // smooth, a hint of grain
         vec3 R = ( vec4( reflect( -vd, Ns ), 0.0 ) * viewMatrix ).xyz;
         float bd = dot( R, glareN ) / glareW;
-        float sheenB = exp( -pow( bd / 0.17, 2.0 ) ) * 0.045 + exp( -pow( bd / 0.05, 2.0 ) ) * 0.075;
+        float sheenB = exp( -pow( bd / 0.22, 2.0 ) ) * 0.028 + exp( -pow( bd / 0.08, 2.0 ) ) * 0.01; // pebbled leatherette is matte: a dull, wide lift, no streak
         outgoingLight += vec3( 0.75, 0.82, 0.95 ) * sheenB * ( 1.0 - metalnessFactor );
         vec3 Rm = ( vec4( reflect( -vd, normal ), 0.0 ) * viewMatrix ).xyz;
         float bm = dot( Rm, glareN ) / glareW;
+        // hot-stamped foil is a metal: dull bronze-gold away from the light,
+        // bright only where the light lands on it, and broken by the grain
+        // pressed through it into a sparkle rather than a flat yellow
+        float fl = exp( -pow( bm / 0.3, 2.0 ) );
+        outgoingLight = mix( outgoingLight, outgoingLight * ( 0.58 + 0.6 * fl ), metalnessFactor );
         float glint = exp( -pow( bm / 0.03, 2.0 ) ) * 3.0 + exp( -pow( bm / 0.12, 2.0 ) ) * 0.7;
         outgoingLight += diffuseColor.rgb * glint * metalnessFactor;
       }
@@ -449,7 +458,7 @@ async function boot() {
           vec3 vd = normalize( vViewPosition );
           vec3 R = ( vec4( reflect( -vd, normal ), 0.0 ) * viewMatrix ).xyz;
           float bd = dot( R, glareN ) / glareW;
-          float sh2 = exp( -pow( bd / 0.21, 2.0 ) ) * 0.055 + exp( -pow( bd / 0.075, 2.0 ) ) * 0.04;
+          float sh2 = exp( -pow( bd / 0.3, 2.0 ) ) * 0.014; // uncoated security paper: barely a lift where the light falls, never a streak
           outgoingLight += vec3( 1.0, 0.98, 0.95 ) * sh2; // uncoated paper: a soft matte sheen where the light falls, never a mirror
           // Thin paper glows when the light is behind it: the far side of a
           // page in mid-turn is lit through the sheet, warm, not black.
@@ -475,9 +484,9 @@ async function boot() {
       specularIntensity: 0.0, ior: 1.58,
     });
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.winC = { value: WIN.c }; sh.uniforms.winR = { value: WIN.r }; sh.uniforms.winU = { value: WIN.u }; sh.uniforms.glareN = GLARE.n; sh.uniforms.glareW = GLARE.w; sh.uniforms.holo = { value: holo };
+      sh.uniforms.winC = { value: WIN.c }; sh.uniforms.winR = { value: WIN.r }; sh.uniforms.winU = { value: WIN.u }; sh.uniforms.glareN = GLARE.n; sh.uniforms.glareW = GLARE.w; sh.uniforms.holo = { value: holo }; sh.uniforms.holoMap = { value: HOLO_TEX };
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'uniform vec3 winC, winR, winU, glareN;\nuniform float holo, glareW;\nvoid main() {')
+        .replace('void main() {', 'uniform vec3 winC, winR, winU, glareN;\nuniform float holo, glareW;\nuniform sampler2D holoMap;\nvoid main() {')
         // the room's bright panels mirrored in the laminate read as a milky fog:
         // keep only a fraction of the indirect clear-coat reflection
         .replace('( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat;', '( clearcoatSpecularDirect + clearcoatSpecularIndirect * 0.05 ) * material.clearcoat;')
@@ -503,11 +512,13 @@ async function boot() {
             // the laminate's glare: a bright core, a soft skirt and a broad
             // faint veil, its edge wavering with the lamination's own relief
             float bd = dot( R, glareN ) / glareW; glareBd = bd;
-            float core = exp( -pow( bd / 0.013, 2.0 ) ), soft = exp( -pow( bd / 0.046, 2.0 ) ), wide = exp( -pow( bd / 0.18, 2.0 ) );
-            outgoingLight += vec3( 1.0, 0.99, 0.97 ) * ( core * 0.5 + soft * 0.17 + wide * 0.035 );
+            // (polycarbonate, not a glossy film: a satin sheen, the core
+            // soft and dim, so the page never reads as varnish)
+            float core = exp( -pow( bd / 0.03, 2.0 ) ), soft = exp( -pow( bd / 0.09, 2.0 ) ), wide = exp( -pow( bd / 0.24, 2.0 ) );
+            outgoingLight += vec3( 1.0, 0.99, 0.97 ) * ( core * 0.11 + soft * 0.06 + wide * 0.025 );
             // the holographic laminate splits the skirt into colour either side of the core
             vec3 rbb = 0.5 + 0.5 * cos( 6.2832 * ( bd * 9.0 + vec3( 0.0, 0.33, 0.67 ) ) );
-            outgoingLight += rbb * max( 0.0, soft - core * 0.8 ) * 0.13 * holo;
+            outgoingLight += rbb * max( 0.0, soft - core * 0.8 ) * 0.0 * holo; // (the colour lives in the Kinegram now, not in the sheen)
           }
         }
         #ifdef USE_MAP
@@ -521,14 +532,23 @@ async function boot() {
           float k = glareBd * 3.2 + hu.x * 2.2 + hu.y * 1.4;
           vec3 rb = 0.5 + 0.5 * cos( 6.2832 * ( k + vec3( 0.0, 0.33, 0.67 ) ) );
           outgoingLight += rb * m * ( 0.03 + 0.2 * lit );
-          // diffractive laminate over the whole page: fine interlocking wave lines in patches
-          vec2 pm = vec2( hu.y * 123.0, hu.x * 87.0 );
-          float w1 = abs( fract( ( pm.y + 3.0 * sin( pm.x * 0.18 ) ) / 2.2 ) - 0.5 );
-          float w2 = abs( fract( ( pm.x * 0.7 - pm.y * 0.4 + 2.0 * sin( pm.y * 0.3 ) ) / 2.8 ) - 0.5 );
-          float patchK = smoothstep( 0.15, 0.85, 0.5 + 0.5 * sin( pm.x * 0.09 + 1.3 ) * sin( pm.y * 0.11 + 0.4 ) );
-          float hl = ( ( 1.0 - smoothstep( 0.02, 0.07, w1 ) ) * 0.6 + ( 1.0 - smoothstep( 0.02, 0.06, w2 ) ) * 0.4 ) * patchK;
-          vec3 rb2 = 0.5 + 0.5 * cos( 6.2832 * ( glareBd * 4.5 + pm.x * 0.012 + pm.y * 0.008 + vec3( 0.0, 0.33, 0.67 ) ) );
-          outgoingLight += rb2 * hl * ( 0.012 + 0.15 * lit );
+          // The Kinegram (src/holo.js): diffractive foil over the photo's edge.
+          // Off its angle it is a flat pale silver; at its angle each element
+          // breaks into spectral colour, every leaf at its own point in the
+          // glare's sweep, so the colour jumps leaf to leaf as the light moves.
+          vec4 hm = texture2D( holoMap, hu );
+          float foil = hm.r, ph = hm.g;
+          outgoingLight = mix( outgoingLight, outgoingLight * 0.7 + vec3( 0.13, 0.135, 0.15 ), foil * 0.6 ); // the foil's own grey-silver, a little darker than the page
+          float sel = exp( -pow( ( glareBd * 1.4 - ( ph - 0.5 ) * 0.9 ) / 0.2, 2.0 ) ); // this element's angle
+          float near = exp( -pow( glareBd / 0.32, 2.0 ) ); // the light anywhere near
+          float grating = 0.75 + 0.25 * sin( ( hu.x * 620.0 + hu.y * 410.0 ) + ph * 12.0 ); // the fine grating breaks the colour into fine lines
+          vec3 spec = 0.5 + 0.5 * cos( 6.2832 * ( glareBd * 3.2 + ph * 1.9 + hu.y * 0.8 + vec3( 0.0, 0.33, 0.67 ) ) );
+          spec = mix( vec3( dot( spec, vec3( 0.333 ) ) ), spec, 1.35 ) * 0.95; // diffraction colours are pure
+          // (a white page under the foil would wash added colour out to white: the colour replaces it instead)
+          outgoingLight = mix( outgoingLight, spec * ( 0.75 + 0.35 * grating ), clamp( foil * ( 0.3 * near + 0.7 * sel ), 0.0, 0.85 ) );
+          // tiny diffractive leaves printed over the rest of the page: invisible head on, a glint of colour near the light
+          vec3 spec2 = 0.5 + 0.5 * cos( 6.2832 * ( glareBd * 5.0 + hu.x * 3.0 + vec3( 0.0, 0.33, 0.67 ) ) );
+          outgoingLight = mix( outgoingLight, spec2, hm.b * 0.45 * exp( -pow( glareBd / 0.14, 2.0 ) ) );
           // optically variable ink: the gold leaf turns green as the light comes onto it
           float om = smoothstep( 0.0, 0.01, hu.x - 0.6 ) * smoothstep( 0.0, 0.01, 0.71 - hu.x ) * smoothstep( 0.0, 0.01, hu.y - 0.872 ) * smoothstep( 0.0, 0.01, 0.948 - hu.y );
           float gold = smoothstep( 0.1, 0.28, diffuseColor.r - diffuseColor.b ) * om;
