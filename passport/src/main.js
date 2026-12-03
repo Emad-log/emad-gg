@@ -509,16 +509,15 @@ async function boot() {
             outgoingLight += vec3( 0.93, 0.96, 1.0 ) * pane * sky * F * 2.0; // small crisp window, no halo
           }
           {
-            // the laminate's glare: a bright core, a soft skirt and a broad
-            // faint veil, its edge wavering with the lamination's own relief
+            // the laminate's glare, as on a real polycarbonate page: colourless
+            // cool white, a broad frosted body with a tighter lit core that
+            // sweeps across as the angle changes. No colour in it at all.
             float bd = dot( R, glareN ) / glareW; glareBd = bd;
-            // (polycarbonate, not a glossy film: a satin sheen, the core
-            // soft and dim, so the page never reads as varnish)
-            float core = exp( -pow( bd / 0.03, 2.0 ) ), soft = exp( -pow( bd / 0.09, 2.0 ) ), wide = exp( -pow( bd / 0.24, 2.0 ) );
-            outgoingLight += vec3( 1.0, 0.99, 0.97 ) * ( core * 0.11 + soft * 0.06 + wide * 0.025 );
-            // the holographic laminate splits the skirt into colour either side of the core
-            vec3 rbb = 0.5 + 0.5 * cos( 6.2832 * ( bd * 9.0 + vec3( 0.0, 0.33, 0.67 ) ) );
-            outgoingLight += rbb * max( 0.0, soft - core * 0.8 ) * 0.0 * holo; // (the colour lives in the Kinegram now, not in the sheen)
+            float core = exp( -pow( bd / 0.06, 2.0 ) ), soft = exp( -pow( bd / 0.2, 2.0 ) ), wide = exp( -pow( bd / 0.5, 2.0 ) );
+            // off the glare the clear laminate shows the dim room, so the page sits a
+            // little grey; in it, the page washes out toward white
+            outgoingLight *= 0.84 + 0.16 * clamp( soft * 0.6 + wide * 0.5, 0.0, 1.0 );
+            outgoingLight += vec3( 0.93, 0.96, 1.0 ) * ( core * 0.28 + soft * 0.2 + wide * 0.08 );
           }
         }
         #ifdef USE_MAP
@@ -526,34 +525,50 @@ async function boot() {
           // Everything optically variable answers to the glare: colours slide
           // as the light crosses, and brighten where it is near.
           vec2 hu = vMapUv;
-          float lit = exp( -pow( glareBd / 0.24, 2.0 ) );
-          // ghost-image hologram: a rainbow sheen over the small portrait (uv box = the ghost image on the page)
+          // security-printed polycarbonate is paler and greyer than the baked page art: ease the saturation back
+          outgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) ) ), outgoingLight, 0.58 ) * vec3( 0.97, 1.0, 1.0 );
+          float lit = exp( -pow( glareBd / 0.3, 2.0 ) );
+          // the small ghost portrait: a faint silver-grey shimmer, a trace of green at its angle
           float m = smoothstep( 0.0, 0.02, hu.x - 0.142 ) * smoothstep( 0.0, 0.02, 0.325 - hu.x ) * smoothstep( 0.0, 0.02, hu.y - 0.845 ) * smoothstep( 0.0, 0.02, 0.945 - hu.y );
-          float k = glareBd * 3.2 + hu.x * 2.2 + hu.y * 1.4;
-          vec3 rb = 0.5 + 0.5 * cos( 6.2832 * ( k + vec3( 0.0, 0.33, 0.67 ) ) );
-          outgoingLight += rb * m * ( 0.03 + 0.2 * lit );
-          // The Kinegram (src/holo.js): diffractive foil over the photo's edge.
-          // Off its angle it is a flat pale silver; at its angle each element
-          // breaks into spectral colour, every leaf at its own point in the
-          // glare's sweep, so the colour jumps leaf to leaf as the light moves.
+          outgoingLight += mix( vec3( 0.9, 0.93, 0.96 ), vec3( 0.74, 0.9, 0.8 ), 0.35 * smoothstep( 0.1, 0.5, abs( glareBd ) ) ) * m * ( 0.015 + 0.09 * lit );
+          // The Kinegram (src/holo.js): two silver medallions and a ribbed scroll
+          // beside the photo, grey like aluminium. The fine lines catch the light
+          // only inside a narrow range of angles, each ring at its own angle, so a
+          // bright band sweeps outward across them; at most a faint gold and green.
           vec4 hm = texture2D( holoMap, hu );
-          float foil = hm.r, ph = hm.g;
-          outgoingLight = mix( outgoingLight, outgoingLight * 0.7 + vec3( 0.13, 0.135, 0.15 ), foil * 0.6 ); // the foil's own grey-silver, a little darker than the page
-          float sel = exp( -pow( ( glareBd * 1.4 - ( ph - 0.5 ) * 0.9 ) / 0.2, 2.0 ) ); // this element's angle
-          float near = exp( -pow( glareBd / 0.32, 2.0 ) ); // the light anywhere near
-          float grating = 0.75 + 0.25 * sin( ( hu.x * 620.0 + hu.y * 410.0 ) + ph * 12.0 ); // the fine grating breaks the colour into fine lines
-          vec3 spec = 0.5 + 0.5 * cos( 6.2832 * ( glareBd * 3.2 + ph * 1.9 + hu.y * 0.8 + vec3( 0.0, 0.33, 0.67 ) ) );
-          spec = mix( vec3( dot( spec, vec3( 0.333 ) ) ), spec, 1.35 ) * 0.95; // diffraction colours are pure
-          // (a white page under the foil would wash added colour out to white: the colour replaces it instead)
-          outgoingLight = mix( outgoingLight, spec * ( 0.75 + 0.35 * grating ), clamp( foil * ( 0.3 * near + 0.7 * sel ), 0.0, 0.85 ) );
-          // tiny diffractive leaves printed over the rest of the page: invisible head on, a glint of colour near the light
-          vec3 spec2 = 0.5 + 0.5 * cos( 6.2832 * ( glareBd * 5.0 + hu.x * 3.0 + vec3( 0.0, 0.33, 0.67 ) ) );
-          outgoingLight = mix( outgoingLight, spec2, hm.b * 0.45 * exp( -pow( glareBd / 0.14, 2.0 ) ) );
+          float fv = hm.r, ph = hm.g;
+          float anyF = smoothstep( 0.2, 0.26, fv );
+          float scrollM = anyF * ( 1.0 - smoothstep( 0.34, 0.4, fv ) );
+          float leafM = smoothstep( 0.86, 0.96, fv );
+          float ringM = smoothstep( 0.62, 0.7, fv ) * ( 1.0 - leafM );
+          float discM = smoothstep( 0.4, 0.46, fv ) * ( 1.0 - ringM ) * ( 1.0 - leafM );
+          float sw = glareBd * 1.15 - ( ph - 0.5 ) * 1.0;
+          float sel = exp( -pow( sw / 0.2, 2.0 ) );
+          float near = exp( -pow( glareBd / 0.45, 2.0 ) );
+          vec3 foilWhite = vec3( 0.94, 0.96, 0.99 );
+          outgoingLight = mix( outgoingLight, outgoingLight * 0.5 + vec3( 0.04, 0.045, 0.055 ), anyF * 0.8 ); // dull aluminium at rest
+          outgoingLight += foilWhite * ( discM * ( 0.03 + 0.2 * sel ) + ringM * ( 0.04 + 0.5 * sel ) + scrollM * ( 0.02 + 0.28 * sel ) );
+          // the leaves: dark bronze-grey off their angle, silver-white at it
+          vec3 leafCol = mix( vec3( 0.36, 0.31, 0.29 ), vec3( 0.93, 0.95, 0.97 ), clamp( sel * 1.1 + near * 0.15, 0.0, 1.0 ) );
+          outgoingLight = mix( outgoingLight, leafCol, leafM * 0.82 );
+          // a faint gold-to-green tint on the lit lines, never more than a hint
+          float lumF = dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) );
+          vec3 tint = mix( vec3( 0.86, 0.74, 0.5 ), vec3( 0.55, 0.74, 0.64 ), smoothstep( -0.25, 0.25, sw ) );
+          outgoingLight = mix( outgoingLight, tint * lumF * 1.05, ( ringM + leafM * 0.5 + scrollM * 0.5 ) * sel * 0.25 );
+          // the round diffractive patch over the photo's lower right: the one place with colour,
+          // muted green sliding to bronze across it as the angle changes
+          float pb = hm.b;
+          float pchM = smoothstep( 0.4, 0.5, pb );
+          float pline = smoothstep( 0.72, 0.8, pb ) * ( 1.0 - smoothstep( 0.9, 0.96, pb ) );
+          float pleaf = smoothstep( 0.9, 0.97, pb );
+          vec3 pcol = mix( vec3( 0.52, 0.7, 0.5 ), vec3( 0.78, 0.6, 0.4 ), smoothstep( -0.35, 0.35, glareBd * 1.1 + ( hu.x - 0.5 ) * 0.9 - ( hu.y - 0.1 ) * 0.4 ) );
+          outgoingLight = mix( outgoingLight, outgoingLight * pcol * 1.18 + pcol * 0.04, pchM * ( 0.2 + 0.3 * near ) );
+          outgoingLight += foilWhite * ( pline * 0.22 + pleaf * 0.1 ) * ( 0.25 + 0.75 * near );
           // optically variable ink: the gold leaf turns green as the light comes onto it
           float om = smoothstep( 0.0, 0.01, hu.x - 0.6 ) * smoothstep( 0.0, 0.01, 0.71 - hu.x ) * smoothstep( 0.0, 0.01, hu.y - 0.872 ) * smoothstep( 0.0, 0.01, 0.948 - hu.y );
           float gold = smoothstep( 0.1, 0.28, diffuseColor.r - diffuseColor.b ) * om;
           float turn = smoothstep( 0.3, 0.04, abs( glareBd ) );
-          vec3 ovi = mix( vec3( 0.86, 0.66, 0.22 ), vec3( 0.2, 0.64, 0.42 ), turn );
+          vec3 ovi = mix( vec3( 0.8, 0.66, 0.36 ), vec3( 0.46, 0.6, 0.52 ), turn ); // colour-shifting ink: muted bronze-gold turning to a grey-green
           float lum = dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) );
           outgoingLight = mix( outgoingLight, ovi * ( 0.45 + 0.9 * lum ) + ovi * 0.2 * turn, gold * 0.85 );
         }

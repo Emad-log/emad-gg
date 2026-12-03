@@ -1,16 +1,18 @@
-// The data page's Kinegram, as a mask for the laminate shader (main.js).
+// The data page's optically variable devices, as a mask for the laminate shader (main.js).
 //
-// On a real 2023 Canadian passport the polycarbonate data page is satin, not
-// glossy: the light catches it as a dull, wide sheen. What flashes is the
-// Kinegram, a diffractive foil laid over the edge of the main photo: maple
-// leaves and fine line work that are near-silver head on and break into
-// spectral colour only at certain angles, each element at its own angle, so
-// as the passport tilts the colour jumps from leaf to leaf and seems to move.
-// Here that foil is drawn once into a small canvas, in the page's own
-// millimetres (the same landscape layout as textures.js pageData):
-//   R  the Kinegram foil (strip of leaves over the photo's right edge)
-//   G  each foil element's angle: where in the glare's sweep it lights up
-//   B  tiny diffractive leaves printed sparsely over the rest of the page
+// Reference: the 2023 Canadian passport (Keesing and OVD Kinegram specimen
+// photos). The polycarbonate page is pale, cool and satin. Its Kinegram is not
+// a strip of leaves but two small medallions on the right of the main photo (a
+// scalloped silver disc with a maple leaf and fine ring lines, a ribbed scroll
+// behind it, and a smaller silver leaf below), plus a round diffractive patch
+// over the photo's lower right corner, the one place with any green and gold.
+// All of it is grey-silver; it brightens and darkens with the angle, and the
+// fine lines only catch the light within a narrow range of angles.
+// Drawn once into a small canvas, in the page's own millimetres (the same
+// landscape layout as textures.js pageData):
+//   R  foil class by level: scroll .30, disc .50, ring lines .75, leaf 1.0
+//   G  each element's angle: where in the glare's sweep it lights up
+//   B  the round diffractive patch: fill .55, its lines .85, its leaf 1.0
 const PAGE_W = 87, PAGE_H = 123, K = 6; // mm, px per mm
 
 function leaf(g, cx, cy, size) { // the same eleven-point leaf as the page art
@@ -18,6 +20,16 @@ function leaf(g, cx, cy, size) { // the same eleven-point leaf as the page art
     [0.24, 0.07], [0.28, 0.15], [0.06, 0.12], [0.035, 0.13], [0.03, 0.42]];
   const pts = R.concat(R.slice().reverse().map(([x, y]) => [-x, y]));
   g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(cx + x * size, cy + y * size) : g.moveTo(cx + x * size, cy + y * size))); g.closePath();
+}
+
+function scallop(g, cx, cy, r) { // a cloud-edged medallion outline
+  g.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * Math.PI * 2, rr = r * (1 + 0.045 * Math.sin(a * 16));
+    const x = cx + rr * Math.cos(a), y = cy + rr * Math.sin(a);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.closePath();
 }
 
 function layer(draw) {
@@ -30,40 +42,60 @@ function layer(draw) {
   return g.getImageData(0, 0, c.width, c.height).data;
 }
 
+const grey = (v) => { const q = Math.round(Math.max(0, Math.min(1, v)) * 255); return `rgb(${q},${q},${q})`; };
+
+// where the devices sit (content mm; the photo is x 6.5..37.5, y 13.6..54.1, the fields start at x 41)
+const MED = { x: 35.6, y: 33.5, r: 4.5 }, LEAF2 = { x: 35.6, y: 44.2, s: 4.4 };
+const SCROLL = { x0: 32.4, x1: 40.2, y0: 22.8, y1: 40 };
+const PATCH = { x: 27.2, y: 49.6, r: 6.4 };
+
 export function makeHoloMask() {
-  // the strip: x 31..45 mm, over the photo's right edge (photo: x 6.5..37.5, y 13.6..54.1)
-  const X0 = 30.5, X1 = 40.3, Y0 = 12.5, Y1 = 56;
-  const elems = [];
-  for (let i = 0; i < 6; i++) elems.push({ x: 35.4, y: Y0 + 4 + i * 7.3, s: i % 2 ? 5.4 : 4.2, fill: i % 2 === 0, ph: (i * 0.37 + 0.1) % 1 });
-  const strip = (g, valueOf) => {
-    // fine diffractive line work filling the strip, faint
-    g.save(); g.beginPath(); g.rect(X0, Y0, X1 - X0, Y1 - Y0); g.clip();
-    g.lineWidth = 0.08;
-    for (let y = Y0 - 20; y < Y1 + 20; y += 0.55) {
-      g.strokeStyle = valueOf('line', (y - Y0) / (Y1 - Y0));
-      g.beginPath(); for (let x = X0; x <= X1; x += 0.5) { const yy = y + 1.2 * Math.sin(x * 0.7 + y * 0.15); x === X0 ? g.moveTo(x, yy) : g.lineTo(x, yy); } g.stroke();
+  // value(kind, a): the level to paint for this kind of element; a is 0..1 across it (radius or height)
+  const foil = (g, value) => {
+    // the ribbed scroll behind the medallion: fine curved lines, like a rolled sheet
+    g.save(); g.beginPath(); g.rect(SCROLL.x0, SCROLL.y0, SCROLL.x1 - SCROLL.x0, SCROLL.y1 - SCROLL.y0); g.clip();
+    g.lineWidth = 0.1;
+    for (let i = 0; i < 26; i++) {
+      const a = i / 25, y = SCROLL.y0 + a * (SCROLL.y1 - SCROLL.y0);
+      g.strokeStyle = value('scroll', a);
+      g.beginPath();
+      for (let x = SCROLL.x0; x <= SCROLL.x1 + 0.01; x += 0.4) {
+        const t = (x - SCROLL.x0) / (SCROLL.x1 - SCROLL.x0), yy = y + 1.1 * Math.sin(t * Math.PI) * (1 - a * 0.5);
+        x === SCROLL.x0 ? g.moveTo(x, yy) : g.lineTo(x, yy);
+      }
+      g.stroke();
     }
     g.restore();
-    for (const e of elems) {
-      g.fillStyle = g.strokeStyle = valueOf('leaf', e);
-      leaf(g, e.x, e.y, e.s); if (e.fill) g.fill(); else { g.lineWidth = 0.35; g.stroke(); leaf(g, e.x, e.y, e.s * 0.62); g.lineWidth = 0.2; g.stroke(); }
+    // the medallion: scalloped disc, ring lines, the leaf
+    for (let i = 0; i < 12; i++) { // the disc as stacked rings, so every ring can carry its own angle
+      const a = 1 - i / 12;
+      scallop(g, MED.x, MED.y, MED.r * a); g.fillStyle = value('disc', a); g.fill();
     }
-    // a thin frame at the strip's edges, as hot-stamped foil has
-    g.strokeStyle = valueOf('frame'); g.lineWidth = 0.25; g.strokeRect(X0 + 0.3, Y0 + 0.3, X1 - X0 - 0.6, Y1 - Y0 - 0.6);
+    g.lineWidth = 0.1;
+    for (let i = 0; i < 9; i++) {
+      const a = 0.94 - i * 0.045;
+      g.strokeStyle = value('ring', a); g.beginPath(); g.arc(MED.x, MED.y, MED.r * a, 0, Math.PI * 2); g.stroke();
+    }
+    leaf(g, MED.x, MED.y + 0.1, MED.r * 1.0); g.fillStyle = value('leaf', 0.5); g.fill();
+    // the second, small silver leaf with a scalloped rim
+    scallop(g, LEAF2.x, LEAF2.y, LEAF2.s * 0.62); g.fillStyle = value('disc', 0.9); g.fill();
+    leaf(g, LEAF2.x, LEAF2.y, LEAF2.s * 0.92); g.fillStyle = value('leaf', 0.9); g.fill();
   };
-  const R = layer((g) => strip(g, (kind) => (kind === 'line' ? 'rgb(140,140,140)' : '#fff')));
-  const G = layer((g) => strip(g, (kind, v) => {
-    const p = kind === 'leaf' ? v.ph : kind === 'line' ? (v * 0.8 + 0.6) % 1 : 0.5;
-    const q = Math.round(p * 255); return `rgb(${q},${q},${q})`;
+  const R = layer((g) => foil(g, (kind) => grey({ scroll: 0.3, disc: 0.5, ring: 0.75, leaf: 1 }[kind])));
+  const G = layer((g) => foil(g, (kind, a) => {
+    // the angle at which each part lights: rings sweep outward, the scroll top to bottom, the leaves apart
+    if (kind === 'leaf') return grey(a > 0.7 ? 0.62 : 0.28);
+    if (kind === 'scroll') return grey(0.15 + 0.7 * a);
+    return grey(0.12 + 0.76 * (1 - a));
   }));
-  // sparse tiny leaves over the page, clear of the strip and the photo
+  // the diffractive patch over the photo's lower right: a round window with fine arcs and a leaf
   const B = layer((g) => {
-    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    g.fillStyle = '#fff';
-    for (let y = 4; y < 86; y += 9) for (let x = 4 + ((y / 9) % 2) * 6; x < 122; x += 12) {
-      if (x < 47 && y > 10 && y < 58) continue;
-      leaf(g, x + rnd() * 2, y + rnd() * 2, 2.2 + rnd() * 0.8); g.globalAlpha = 0.6; g.fill(); g.globalAlpha = 1;
-    }
+    g.beginPath(); g.arc(PATCH.x, PATCH.y, PATCH.r, 0, Math.PI * 2); g.fillStyle = grey(0.55); g.fill();
+    g.save(); g.beginPath(); g.arc(PATCH.x, PATCH.y, PATCH.r, 0, Math.PI * 2); g.clip();
+    g.strokeStyle = grey(0.85); g.lineWidth = 0.1;
+    for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(PATCH.x + 5.2, PATCH.y + 1.4, 2.4 + i * 0.5, Math.PI * 0.62, Math.PI * 1.35); g.stroke(); } // the rim lines
+    g.restore();
+    leaf(g, PATCH.x - 0.4, PATCH.y - 0.8, 4.0); g.fillStyle = grey(1); g.fill();
   });
   const c = document.createElement('canvas'); c.width = PAGE_W * K; c.height = PAGE_H * K;
   const g = c.getContext('2d'), img = g.createImageData(c.width, c.height), d = img.data;
