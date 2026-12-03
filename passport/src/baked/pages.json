@@ -1,5 +1,5 @@
 {
- "source": "db9cc1d945b9744d",
+ "source": "52cb88130fbcf257",
  "quality": 0.82,
  "relief": {
   "w": 564,
@@ -107,7 +107,7 @@
      }
     }
    ],
-   "thumb": "data:image/webp;base64,UklGRoYBAABXRUJQVlA4IHoBAACwCQCdASosAD4APrlIoUqnJCMhsr25mOAXCWcAyCM2oa4t1hLYW2o0qTucZLgPrh3QfGs2frE1BeVgEfOeEZg2jO5ryLepDdDh/E71/xu1vJ574PCEAAD+3rUrDPBKQi2yUfXetZXMzsrJlJcCnpkj68VlUEKyGWzzAQf6I7GLRNoHnD+YvZVVv8NNO/EABLQAWHPXXL31QYZiU3SJNDSAhz0rD9Lk2EWUYgZ+D7YKwe2cAwIyyGJx8cjh81LP3PvcpPcRV3FsUiMhgJmBZ67vIlHBThZPxh6qQn/nIQKv1J/0vWsYY7Y4xqvJwdn2IeysFvx+hzeoabt+z8vD4iU4cohBcP+9u1sXMvaAiTPf9r+QhwxaXSAmurMspxG8QgzMuZUKNosKrxq4tGVd7jDbn9gi8LHZ+WqiLzalSHMXuKwVYj0JzbYFuBjbI1zPPsA5qB8Iyvsx94I7kH4Gar7L4cOM0UZxUboNIqT/FiqBBGrlQdsXWT1dLgA="
+   "thumb": "data:image/webp;base64,UklGRoQBAABXRUJQVlA4IHgBAACQCgCdASosAD4APr1QoUqnJSMhsrtpmOAXiWcAxgm+pXulSFP9IYeofuRYx2pyvBgRicWugapx1BaqxixX3wFs589gqOcDrhP3nhLcS1RI1tBHdeD6hQ4/8CajQwAA/t6tfxQQ2pv6zRh7u2ZhZkK2XPR/OcS3QTnmD4/9abSQxXKhuKXDwaSpaB/8aPdZCq86rpKgf2I10MvYaYAxqN597V6WcPFC4Xy3PfpMA2rQhzbo+akG2PINm9vbxVCn6oFpK/uN6RaJ8zJOROXqkOSeqLOb7/ahTbWTEICwrKbpWMicWGiRdnVG/pMtsN7Nko483GpRXjfnYLaI+NC6acKXOJus42WouTrqI0O++3aSXQlvPfmosrhM7xZuH9u2DuZ5UORF/JpiZzqUFPTr49K4eeTAAZcWdlaMEy+8UdedFNabjWeM0+8Hnz3xMre09hdF2RtyQassLpG6qiA/Eg259iKZQl2N0ZVxc8xGSkjAYwNQRy7qAAAA"
   },
   "contents": {
    "W": 87,
@@ -209,7 +209,7 @@
      }
     }
    ],
-   "thumb": "data:image/webp;base64,UklGRhQBAABXRUJQVlA4IAgBAAAQCACdASosAD4APsFWoE0npKKiKrgLAPAYCWcAzUgitpR7X5BON9zHULosaNkhk+ofCXQgfz9QILXhfARB7LKoKs7RzTjBzmIAAP7qamYLR8DX1cAvMOZsYeYTYZa8TbNqh/V/Dw2YGNqR6ZDWiG2qOLOKgk0fLRaiRkVOvE81tL8NdHmPQyfRH3XR+0WEH7kwpv4msGV0ZIspTqFk1qcwRE5rQrgMNUbd46ZN9qPmlN2GegLOxbTSNoOHnuF6HU3FgdmrOGrumNwWhqZ9SZDUAmjlBDiPB0TNcLYpd6ypXA5A2MV2YqKoEuGWlr1aDFn/iNdUz57X/A38i2mCLK3JE2OqVnznQAA="
+   "thumb": "data:image/webp;base64,UklGRhIBAABXRUJQVlA4IAYBAABwCACdASosAD4APsFWoU0npKMiKrgLAPAYCWcAz9witpR7X5BON9zHULosaNkhk+ofCXQgfz9QLCd1ALDJdonrqQoYYw50IqSsyHwAAP7qamYLR8DX1cAvMOZsYeYTYZdUeW3h9b7+zVhUVz86rJxDK5JgXUNYAmkqnRaiRkVOvE81tL8NdHmPQyfRIGHCuLLNnMCIXiJZWXmVEzdZTqFk1qcwRE5rQrgMOksocn08PLObnJMuGFHqVZDlXY5y//z6NJdxWzwUjk+YdbCg+D5Uh+Dd9oBzb97YoJbExp+pu/9YmOTNvCAz7FkszdJxhlIEL56EIBXKd1H+tOQ8JwpsLUmc5dQA"
   },
   "p0": {
    "W": 87,
@@ -377,8 +377,45 @@
      "h": 738
     }
    ],
-   "hot": [],
-   "thumb": "data:image/webp;base64,UklGRgwBAABXRUJQVlA4IAABAADQCACdASosAD4APsFanUwnpaKiLVmaSPAYCWcAyUwQ742bQHXDDAytbRfH0AvvZb+wTOXdjLeZlhBRcTLRCcTk07h2Tpr8+Cmveb5FArxIAP7eYWrSU+Ocxbir2Q8MxbaY5UZ9tF82EwAwrWSrvhzuBc8vm4umgrcoxPmV91pctOGwo4iCYD7/ksj2tbJgDyBvZzYou/UKurgzvOFdPcsigZMCjPJqLaII84dUgFOSzz/qmsNpDYlXBbGmwgx7hlFMII2KJMr9d6AWbr1F1d3HdYhta6ARDTA/Fyh96Bpq3v/3YZX1qJ8+w5U+3NeTc9YApVf8ufo0KqGU5gsLFAAA"
+   "hot": [
+    {
+     "x": 7,
+     "y": 34.5,
+     "w": 44.9,
+     "h": 8.6,
+     "action": {
+      "href": "https://github.com/Emad-log/bipo/blob/main/paper/BIPO-paper.pdf"
+     }
+    },
+    {
+     "x": 53.2,
+     "y": 34.5,
+     "w": 26.799999999999997,
+     "h": 8.6,
+     "action": {
+      "href": "https://github.com/Emad-log/bipo"
+     }
+    },
+    {
+     "x": 7,
+     "y": 43.300000000000004,
+     "w": 44.9,
+     "h": 8.6,
+     "action": {
+      "href": "https://huggingface.co/emadgg/bipo-1b"
+     }
+    },
+    {
+     "x": 53.2,
+     "y": 43.300000000000004,
+     "w": 26.799999999999997,
+     "h": 8.6,
+     "action": {
+      "href": "https://huggingface.co/spaces/emadgg/bipo-demo"
+     }
+    }
+   ],
+   "thumb": "data:image/webp;base64,UklGRiIBAABXRUJQVlA4IBYBAAAQCQCdASosAD4APr1On0qnJCKhsAlY4BeJZwDNwqyg2gC5XgljxIkkvwG7a6VpGQz8td2cUDe9fCLFES8M2d+x8yWyH+cz/n4bQkGbU6IC9AAA/t5hawNHWAnQVGe1IRRK/aeRqenI/x3ayX0tQn7pRnjgKjRFt853/muCe2qToAe9h/MIBpdURGJ71HUWsdDVvPsqc0fFOqTQ4Le7esWF5JQOnXYCRf340ytNCE0kmH0qZ8NkqOFRJeRf74GBQ/agvuKQm5UggTwpGqN8LQAnvSSlIhwQPEMHi/zYLhUlpsBNTEoaX+Gh0EACA36iKR4O+yZE7xUcIrjOBbU+A4w0SOuDUJTnPjCl25onNYpCzmc/Y4AAAA=="
   },
   "insideBack": {
    "W": 88,

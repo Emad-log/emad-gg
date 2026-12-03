@@ -2,7 +2,7 @@
 // and checks that a click opens it and nothing else.
 //   node tools/links.mjs <url>
 import { chromium } from 'playwright';
-import { ENTRIES, LINKS } from '../src/content.js';
+import { ENTRIES, LINKS, RESEARCH } from '../src/content.js';
 
 const U = process.argv[2] || 'http://127.0.0.1:4174/';
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -15,6 +15,7 @@ await p.evaluate(() => { window.__opened = []; window.open = (u) => { window.__o
 // what each spread should link to (entry i is on page 4 + i; spread 2 holds entry 0, spread 3 entries 1 and 2, ...)
 const want = { 1: Object.values(LINKS), 2: [], 3: [], 4: [], 5: [] };
 ENTRIES.forEach((e, i) => { const s = 2 + Math.floor((i + 1) / 2); if (e.url) want[s].push(e.url); if (e.source) want[s].push(e.source); });
+RESEARCH.fields.forEach((f) => want[5].push(f.href));
 let bad = 0;
 for (const s of [1, 2, 3, 4, 5]) {
   await p.evaluate((s) => window.__passport.setSpread(s), s);

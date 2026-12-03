@@ -569,7 +569,7 @@ export function pageContents(art) {
     row('Projects', 4, top + 20.5, true, { section: 'projects' });
     ENTRIES.forEach((p, i) => row(p.name, 4 + i, top + 27 + i * 5.6, false, { spread: 2 + Math.floor((i + 1) / 2) }));
     row('Research', 4 + ENTRIES.length, top + 63.6, true, { section: 'research' });
-    font(ctx, 400, 2.7, SANS); ctx.fillStyle = '#434a58'; ctx.fillText('In progress.', x + 4.2, top + 68.9);
+    font(ctx, 400, 2.7, SANS); ctx.fillStyle = '#434a58'; ctx.fillText(`${RESEARCH.name}. ${RESEARCH.status[0] + RESEARCH.status.slice(1).toLowerCase()}.`, x + 4.2, top + 68.9);
     ctx.fillStyle = '#22252b'; ocrLine(ctx, chevronLine(['contents', 'emad', 'gg']), x, top + 76.2, w, 2.05);
     printGrain(ctx, W, H);
     perforation(ctx, W, H, 'verso');
@@ -651,12 +651,13 @@ function projectEntry(ctx, x, y, w, p, { header = 'PROJECT ENTRY  /  ENTRÉE DE 
   // The second row of fields: where to find it (a site, linked), who the
   // holder is to it (a role), where its code is, or that there is nothing to
   // open. At most two, each its own labelled field.
-  const left = p.site ? { en: 'Site', fr: 'Site web', val: p.site, href: p.url }
+  const rows = p.fields ? [p.fields.slice(0, 2), p.fields.slice(2, 4)].filter((r) => r.length) : null;
+  const left = rows ? rows[0][0] : p.site ? { en: 'Site', fr: 'Site web', val: p.site, href: p.url }
     : p.kind === 'work' && p.role ? { en: 'Role', fr: 'Fonction', val: p.role }
       : p.access ? { en: 'Access', fr: 'Accès', val: p.access } : null;
-  const right = p.source ? { en: 'Source', fr: 'Code', val: 'GitHub', href: p.source }
+  const right = rows ? rows[0][1] || null : p.source ? { en: 'Source', fr: 'Code', val: 'GitHub', href: p.source }
     : p.site && p.role ? { en: 'Role', fr: 'Rôle', val: p.role } : null;
-  const h = 19.6 + (left ? 8.8 : 0) + 4.4 + what.length * 4.15 + (more.length ? 0.7 + more.length * 3.7 : 0) + 9.6;
+  const h = 19.6 + (left ? 8.8 : 0) + (rows && rows[1] ? 8.8 : 0) + 4.4 + what.length * 4.15 + (more.length ? 0.7 + more.length * 3.7 : 0) + 9.6;
   reserve(ctx, x - 3, y - 2.5, w + 6, h + 4.5);
   entryHeader(ctx, x, y, w, header, num ? `N° ${String(num).padStart(2, '0')}` : null, inks);
   const x2 = x + w * 0.66;
@@ -670,6 +671,15 @@ function projectEntry(ctx, x, y, w, p, { header = 'PROJECT ENTRY  /  ENTRÉE DE 
       if (!f) continue;
       entryLabel(ctx, f.en, f.fr, fx, yy);
       entryValue(ctx, f.val.toUpperCase(), fx, yy + 4.1, 3.0, f.href ? '#1c3a8a' : DOC_INK); // (link ink only on what can be opened)
+      if (f.href) links.push({ x: fx - 1.5, y: yy - 2.6, w: fw + (fx === x ? 1.5 : 3), h: 8.6, href: f.href });
+    }
+    yy += 8.8;
+  }
+  if (rows && rows[1]) {
+    for (const [f, fx, fw] of [[rows[1][0], x, w * 0.62], [rows[1][1], x2, w - (x2 - x)]]) {
+      if (!f) continue;
+      entryLabel(ctx, f.en, f.fr, fx, yy);
+      entryValue(ctx, f.val.toUpperCase(), fx, yy + 4.1, 3.0, f.href ? '#1c3a8a' : DOC_INK);
       if (f.href) links.push({ x: fx - 1.5, y: yy - 2.6, w: fw + (fx === x ? 1.5 : 3), h: 8.6, href: f.href });
     }
     yy += 8.8;
@@ -819,10 +829,11 @@ export function pageProject(i, side, art) {
 }
 
 export function pageResearch(art) {
-  return makePage((ctx, W, H) => {
+  return makePage((ctx, W, H, hot) => {
     artPage(ctx, W, H, art, 'recto');
-    projectEntry(ctx, 8.5, 17.5, W - 17, { name: 'Research', status: RESEARCH.status, what: RESEARCH.what, more: null },
-      { header: 'RESEARCH  /  RECHERCHE', inks: pageInks(art), band: [['research', 'emad', 'gg'], [RESEARCH.status]] });
+    const e = projectEntry(ctx, 8.5, 17.5, W - 17, RESEARCH,
+      { header: 'RESEARCH  /  RECHERCHE', inks: pageInks(art), band: [['research', 'emad', 'gg'], [RESEARCH.name, RESEARCH.status]] });
+    for (const l of e.links) hot.push({ x: l.x, y: l.y, w: l.w, h: l.h, action: { href: l.href } });
     printGrain(ctx, W, H);
     perforation(ctx, W, H, 'recto');
     folio2023(ctx, W, H, 'recto', 4 + ENTRIES.length, 'Research');

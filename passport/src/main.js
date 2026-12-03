@@ -1240,7 +1240,7 @@ function captionFor(S) {
     case 2: return `<div class="cp"><b>Contents</b><span>Identity · Projects · Research</span></div>` + proj(ENTRIES[0]);
     case 3: return proj(ENTRIES[1]) + proj(ENTRIES[2]);
     case 4: return proj(ENTRIES[3]) + proj(ENTRIES[4]);
-    case 5: return proj(ENTRIES[5]) + `<div class="cp"><b>Research</b><span>In progress. ${RESEARCH.what}</span></div>`;
+    case 5: return proj(ENTRIES[5]) + `<div class="cp"><b>${RESEARCH.name}</b> ${RESEARCH.fields.map((f) => link(f.href, f.en.toLowerCase())).join(' · ')}<span>${RESEARCH.what} ${RESEARCH.more} (${RESEARCH.status.toLowerCase()})</span></div>`;
   }
   return '';
 }

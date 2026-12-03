@@ -65,7 +65,19 @@ export const ENTRIES = [
 ];
 export const PROJECTS = ENTRIES.filter((e) => e.kind === 'project');
 
-export const RESEARCH = { status: 'IN PROGRESS', what: "Filed when it's ready." };
+// Research: BIPO (github.com/Emad-log/bipo). Every fact here is on its model card.
+//   fields  the labelled links printed on the page, two to a row
+export const RESEARCH = {
+  name: 'BIPO', status: 'PUBLISHED',
+  what: 'A text-to-image model that works on raw bytes.',
+  more: '1B parameters. It draws 64x64 images.',
+  fields: [
+    { en: 'Paper', fr: 'Article', val: 'PDF', href: 'https://github.com/Emad-log/bipo/blob/main/paper/BIPO-paper.pdf' },
+    { en: 'Code', fr: 'Code', val: 'GitHub', href: 'https://github.com/Emad-log/bipo' },
+    { en: 'Weights', fr: 'Poids', val: 'Hugging Face', href: 'https://huggingface.co/emadgg/bipo-1b' },
+    { en: 'Demo', fr: 'Démo', val: 'Hugging Face', href: 'https://huggingface.co/spaces/emadgg/bipo-demo' },
+  ],
+};
 
 // Section ids used by tabs, edge labels and the contents page.
 // `spread` = number of sheets turned (0 = closed, 1 = identity).
