@@ -517,7 +517,7 @@ async function boot() {
             // off the glare the clear laminate shows the dim room, so the page sits a
             // little grey; in it, the page washes out toward white
             outgoingLight *= 0.84 + 0.16 * clamp( soft * 0.6 + wide * 0.5, 0.0, 1.0 );
-            outgoingLight += vec3( 0.93, 0.96, 1.0 ) * ( core * 0.28 + soft * 0.2 + wide * 0.08 );
+            outgoingLight += vec3( 0.93, 0.96, 1.0 ) * ( core * 0.2 + soft * 0.15 + wide * 0.07 );
           }
         }
         #ifdef USE_MAP
@@ -547,9 +547,10 @@ async function boot() {
           float near = exp( -pow( glareBd / 0.45, 2.0 ) );
           vec3 foilWhite = vec3( 0.94, 0.96, 0.99 );
           outgoingLight = mix( outgoingLight, outgoingLight * 0.5 + vec3( 0.04, 0.045, 0.055 ), anyF * 0.8 ); // dull aluminium at rest
-          outgoingLight += foilWhite * ( discM * ( 0.03 + 0.2 * sel ) + ringM * ( 0.04 + 0.5 * sel ) + scrollM * ( 0.02 + 0.28 * sel ) );
+          outgoingLight *= 1.0 - 0.2 * discM - 0.3 * scrollM; // the medallion's disc and the scroll's ribs read darker than the page, the rim and lines bright on it
+          outgoingLight += foilWhite * ( discM * ( 0.03 + 0.2 * sel ) + ringM * ( 0.1 + 0.5 * sel ) + scrollM * ( 0.02 + 0.28 * sel ) );
           // the leaves: dark bronze-grey off their angle, silver-white at it
-          vec3 leafCol = mix( vec3( 0.36, 0.31, 0.29 ), vec3( 0.93, 0.95, 0.97 ), clamp( sel * 1.1 + near * 0.15, 0.0, 1.0 ) );
+          vec3 leafCol = mix( vec3( 0.25, 0.21, 0.2 ), vec3( 0.93, 0.95, 0.97 ), clamp( sel * 1.1 + near * 0.15, 0.0, 1.0 ) );
           outgoingLight = mix( outgoingLight, leafCol, leafM * 0.82 );
           // a faint gold-to-green tint on the lit lines, never more than a hint
           float lumF = dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) );
@@ -562,8 +563,8 @@ async function boot() {
           float pline = smoothstep( 0.72, 0.8, pb ) * ( 1.0 - smoothstep( 0.9, 0.96, pb ) );
           float pleaf = smoothstep( 0.9, 0.97, pb );
           vec3 pcol = mix( vec3( 0.52, 0.7, 0.5 ), vec3( 0.78, 0.6, 0.4 ), smoothstep( -0.35, 0.35, glareBd * 1.1 + ( hu.x - 0.5 ) * 0.9 - ( hu.y - 0.1 ) * 0.4 ) );
-          outgoingLight = mix( outgoingLight, outgoingLight * pcol * 1.18 + pcol * 0.04, pchM * ( 0.2 + 0.3 * near ) );
-          outgoingLight += foilWhite * ( pline * 0.22 + pleaf * 0.1 ) * ( 0.25 + 0.75 * near );
+          outgoingLight = mix( outgoingLight, outgoingLight * pcol * 1.18 + pcol * 0.04, pchM * ( 0.12 + 0.18 * near ) * ( 0.7 + 0.3 * sin( hu.y * 140.0 + hu.x * 90.0 ) ) );
+          outgoingLight += foilWhite * ( pline * 0.38 + pleaf * 0.1 ) * ( 0.25 + 0.75 * near );
           // optically variable ink: the gold leaf turns green as the light comes onto it
           float om = smoothstep( 0.0, 0.01, hu.x - 0.6 ) * smoothstep( 0.0, 0.01, 0.71 - hu.x ) * smoothstep( 0.0, 0.01, hu.y - 0.872 ) * smoothstep( 0.0, 0.01, 0.948 - hu.y );
           float gold = smoothstep( 0.1, 0.28, diffuseColor.r - diffuseColor.b ) * om;

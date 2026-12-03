@@ -54,9 +54,9 @@ export function makeHoloMask() {
   const foil = (g, value) => {
     // the ribbed scroll behind the medallion: fine curved lines, like a rolled sheet
     g.save(); g.beginPath(); g.rect(SCROLL.x0, SCROLL.y0, SCROLL.x1 - SCROLL.x0, SCROLL.y1 - SCROLL.y0); g.clip();
-    g.lineWidth = 0.1;
-    for (let i = 0; i < 26; i++) {
-      const a = i / 25, y = SCROLL.y0 + a * (SCROLL.y1 - SCROLL.y0);
+    g.lineWidth = 0.17;
+    for (let i = 0; i < 20; i++) {
+      const a = i / 19, y = SCROLL.y0 + a * (SCROLL.y1 - SCROLL.y0);
       g.strokeStyle = value('scroll', a);
       g.beginPath();
       for (let x = SCROLL.x0; x <= SCROLL.x1 + 0.01; x += 0.4) {
@@ -71,9 +71,10 @@ export function makeHoloMask() {
       const a = 1 - i / 12;
       scallop(g, MED.x, MED.y, MED.r * a); g.fillStyle = value('disc', a); g.fill();
     }
-    g.lineWidth = 0.1;
+    g.lineWidth = 0.16;
+    scallop(g, MED.x, MED.y, MED.r * 0.97); g.strokeStyle = value('ring', 0.98); g.lineWidth = 0.3; g.stroke(); g.lineWidth = 0.16; // a bright rim
     for (let i = 0; i < 9; i++) {
-      const a = 0.94 - i * 0.045;
+      const a = 0.9 - i * 0.045;
       g.strokeStyle = value('ring', a); g.beginPath(); g.arc(MED.x, MED.y, MED.r * a, 0, Math.PI * 2); g.stroke();
     }
     leaf(g, MED.x, MED.y + 0.1, MED.r * 1.0); g.fillStyle = value('leaf', 0.5); g.fill();
@@ -92,7 +93,7 @@ export function makeHoloMask() {
   const B = layer((g) => {
     g.beginPath(); g.arc(PATCH.x, PATCH.y, PATCH.r, 0, Math.PI * 2); g.fillStyle = grey(0.55); g.fill();
     g.save(); g.beginPath(); g.arc(PATCH.x, PATCH.y, PATCH.r, 0, Math.PI * 2); g.clip();
-    g.strokeStyle = grey(0.85); g.lineWidth = 0.1;
+    g.strokeStyle = grey(0.85); g.lineWidth = 0.17;
     for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(PATCH.x + 5.2, PATCH.y + 1.4, 2.4 + i * 0.5, Math.PI * 0.62, Math.PI * 1.35); g.stroke(); } // the rim lines
     g.restore();
     leaf(g, PATCH.x - 0.4, PATCH.y - 0.8, 4.0); g.fillStyle = grey(1); g.fill();
