@@ -112,8 +112,13 @@ export function inkStamp(ctx, { ink = 1, cx, cy, size = 22, rot = -0.12, color =
     const txt = ` ${ring} • ${ring} •`;
     const chars = [...txt];
     const rr = R * 0.78;
+    // one equal slot round the ring per character, except a full stop, which
+    // takes a narrow one so it is not left with a gap each side
+    const slot = chars.map((ch) => (ch === '.' ? 0.4 : 1)), slots = slot.reduce((a, b) => a + b, 0);
+    let used = 0;
     chars.forEach((ch, i) => {
-      const a = -Math.PI / 2 + (i / chars.length) * Math.PI * 2;
+      const a = -Math.PI / 2 + ((used + slot[i] / 2 - 0.5) / slots) * Math.PI * 2; // (centred in its slot)
+      used += slot[i];
       g.save(); g.rotate(a + Math.PI / 2); g.fillText(ch, 0, -rr); g.restore();
     });
     g.font = `700 ${size * 0.13}px Inter, sans-serif`;

@@ -40,23 +40,30 @@ function font(ctx, weight, size, fam) { ctx.font = `${weight} ${size}px ${fam}`;
 function spaced(ctx, text, x, y, spacing = 0, align = 'left') {
   const chars = [...text];
   const widths = chars.map((ch) => ctx.measureText(ch).width);
-  const total = widths.reduce((a, b) => a + b, 0) + spacing * (chars.length - 1);
+  // the gap after each character; beside a full stop it is half, so a dot in
+  // tracked capitals ("EMAD.GG") is not set loose
+  const gaps = chars.map((ch, i) => (i === chars.length - 1 ? 0 : ch === '.' || chars[i + 1] === '.' ? spacing * 0.5 : spacing));
+  const total = widths.reduce((a, b) => a + b, 0) + gaps.reduce((a, b) => a + b, 0);
   let cx = align === 'right' ? x - total : align === 'center' ? x - total / 2 : x;
   const prev = ctx.textAlign; ctx.textAlign = 'left';
-  chars.forEach((ch, i) => { ctx.fillText(ch, cx, y); cx += widths[i] + spacing; });
+  chars.forEach((ch, i) => { ctx.fillText(ch, cx, y); cx += widths[i] + gaps[i]; });
   ctx.textAlign = prev;
   return total;
 }
 
-// Text in the fixed-pitch OCR face, except that a full stop inside a word
-// takes a narrow cell: at full pitch "EMAD.GG" reads as "EMAD. GG".
+// Text in the fixed-pitch OCR face, except for the full stop. The face gives
+// it a whole cell with the dot sitting in it, so "KOA.UNIVERSITY" reads as
+// "KOA. UNIVERSITY". It takes a cell as wide as its ink plus the same small
+// gap each side that the letters have, and is drawn centred in it.
 function ocrText(ctx, text, x, y, spacing = 0) {
   const prev = ctx.textAlign; ctx.textAlign = 'left';
   let cx = x;
   for (const ch of text) {
     const w = ctx.measureText(ch).width;
-    if (ch === '.') { const nw = w * 0.5; ctx.fillText(ch, cx - (w - nw) / 2, y); cx += nw + spacing; }
-    else { ctx.fillText(ch, cx, y); cx += w + spacing; }
+    if (ch === '.') {
+      const m = ctx.measureText(ch), inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, gap = w * 0.12;
+      ctx.fillText(ch, cx + gap + m.actualBoundingBoxLeft, y); cx += inkW + 2 * gap + spacing;
+    } else { ctx.fillText(ch, cx, y); cx += w + spacing; }
   }
   ctx.textAlign = prev;
   return cx - x;
