@@ -4420,9 +4420,9 @@ void main() {`).replace(`#include <opaque_fragment>`,`{
             // The snowflake is magnetic colour-shifting ink: a dark teal, with a
             // bright green bar that rolls along its arms as the page tilts.
             float pos = 0.5 + 0.46 * clamp( tiltV.x * 0.9 + bd * 0.5, -1.0, 1.0 );
-            float bar = exp( -pow( ( im.b - pos ) / 0.11, 2.0 ) );
-            vec3 fcol = mix( vec3( 0.07, 0.3, 0.27 ), vec3( 0.55, 0.96, 0.36 ), bar * 0.92 );
-            outgoingLight = mix( outgoingLight, vec3( lumI ) * fcol * 1.5 + vec3( 0.3, 0.6, 0.2 ) * bar * 0.05, im.g * 0.95 );
+            float bar = exp( -pow( ( im.b - pos ) / 0.13, 2.0 ) );
+            vec3 fcol = mix( vec3( 0.06, 0.24, 0.23 ), vec3( 0.52, 0.95, 0.3 ), bar );
+            outgoingLight = mix( outgoingLight, ( 0.7 + 0.3 * lumI ) * fcol + vec3( 0.3, 0.6, 0.2 ) * bar * 0.06, im.g * 0.96 ); // dense ink: dark teal, the bar bright lime
           }
           #endif
           // Thin paper glows when the light is behind it: the far side of a
