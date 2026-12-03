@@ -16,9 +16,32 @@ const bakedPagesCurrent = () => ({
   },
 });
 
+// Download hints for the images the first spreads need, so they start with
+// the page and not when the script has run to the point of asking. They are
+// fetched the way the script fetches them (fetch, same origin: `as=fetch
+// crossorigin`), at low priority so they never hold up the script itself.
+// The names are the hashed ones the build wrote.
+const EARLY = /^assets\/(insideFront|data|data-relief|contents|p0)\.\d+-[\w-]+\.webp$/;
+const preloadFirstPages = () => ({
+  name: 'preload-first-pages',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, ctx) {
+      const names = Object.keys(ctx.bundle || {});
+      const tags = names.filter((n) => EARLY.test(n)).sort().map((n) => ({
+        tag: 'link', injectTo: 'head', attrs: { rel: 'preload', as: 'fetch', crossorigin: '', fetchpriority: 'low', href: './' + n },
+      }));
+      const foil = names.find((n) => /^assets\/cover-foil-[\w-]+\.png$/.test(n));
+      if (foil) tags.push({ tag: 'link', injectTo: 'head', attrs: { rel: 'preload', as: 'image', href: './' + foil } });
+      return tags;
+    },
+  },
+});
+
 export default defineConfig({
   base: './',
-  plugins: [bakedPagesCurrent()],
+  plugins: [bakedPagesCurrent(), preloadFirstPages()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

@@ -627,8 +627,18 @@ function animate(k, to, { delay = 0, dur } = {}) {
   anims.set(k, { from, to, t0: tclock + delay, dur: d, dir: Math.sign(to - from), twist0: T.twist });
 }
 
-function goTo(s) {
+// A turn waits for the pages it uncovers: every page seen up to the spread
+// being turned to must be whole on the GPU, or the leaf would show its blurry
+// preview, or the page beneath, for the length of the turn. So a flip asked
+// for early is held a beat and then made, and never held for long (a very
+// slow connection gets the previews rather than a book that will not turn).
+const HOLD_MAX_MS = 15000;
+let held = null; // { s, at }: the turn being waited for
+const spreadReady = (s) => !allPages.some((pg) => !pg.loaded && pg.spread <= s);
+function goTo(s, now = false) {
   s = Math.max(0, Math.min(MAX_SPREAD, s));
+  if (!now && !STILL && s > targetSpread && !spreadReady(s)) { held = { s, at: performance.now() }; loadFirst(s); return; }
+  held = null;
   if (s === targetSpread) return;
   loadFirst(s);
   const cur = targetSpread;
@@ -982,6 +992,9 @@ canvasEl.addEventListener('pointermove', (e) => {
   }
   if (drag.touch && drag.mode !== 'scrub') return;
   if (!drag.moved && dist > 6 && drag.c && !anims.has(drag.c.k)) {
+    // (a page grabbed before the pages beneath it have arrived is not lifted yet)
+    const need = drag.c.dir > 0 ? drag.c.k + 1 : drag.c.k;
+    if (!STILL && !spreadReady(need) && performance.now() - drag.t0 < HOLD_MAX_MS) { loadFirst(need); return; }
     drag.moved = true;
     targetSpread = drag.c.dir > 0 ? drag.c.k + 1 : drag.c.k;
     loadFirst(targetSpread);
@@ -1382,6 +1395,7 @@ function frame(now) {
   if (introPending && ++introFrames >= 3) { introPending = false; introStart = now; }
   if (!window.__freeze) clock += dt;
   if (now >= openAt) { openAt = Infinity; goTo(1); }
+  if (held && (spreadReady(held.s) || performance.now() - held.at > HOLD_MAX_MS)) goTo(held.s, true);
   // Page images that have arrived go to the GPU a strip a frame; none while
   // the book is visibly dropping, only over the last, slow part of the
   // landing (stills take them all at once).
